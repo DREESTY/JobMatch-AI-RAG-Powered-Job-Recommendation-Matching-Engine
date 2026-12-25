@@ -1,0 +1,105 @@
+"""Hybrid job retrieval that keeps its indexes in step with the database."""
+
+import logging
+import threading
+from collections.abc import Collection
+from dataclasses import dataclass
+from functools import lru_cache
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings, get_settings
+from app.models import Job
+from app.rag.documents import job_keyword_text, job_passages
+from app.rag.embeddings import EmbeddingService, Vectors, get_embedding_service
+from app.rag.hybrid_search import Ranking, reciprocal_rank_fusion, weighted_fusion
+from app.rag.keyword_index import BM25Index
+from app.rag.vector_store import JobVectorStore
+
+logger = logging.getLogger(__name__)
+
+_EMBED_BATCH = 64
+
+
+@dataclass(frozen=True)
+class RetrievalResult:
+    semantic: Ranking
+    keyword: Ranking
+    fused: Ranking
+
+
+class JobRetriever:
+    def __init__(self, settings: Settings, embeddings: EmbeddingService):
+        self._settings = settings
+        self.embeddings = embeddings
+        self.vectors = JobVectorStore(settings.index_dir, embeddings.name)
+        self._keywords = BM25Index({})
+        self._keyword_hashes: dict[int, str] = {}
+        self._sync_lock = threading.Lock()
+
+    def sync(self, db: Session) -> int:
+        """Index new or changed jobs and drop deleted ones. Returns the job count.
+
+        The database is the source of truth. Comparing content hashes is cheap, so this
+        runs before every retrieval; jobs added by another process or a lost index file
+        therefore repair themselves.
+        """
+        with self._sync_lock:
+            current = {
+                row.id: row.content_hash for row in db.execute(select(Job.id, Job.content_hash))
+            }
+            indexed = self.vectors.job_hashes
+            removed = [job_id for job_id in indexed if job_id not in current]
+            changed = [job_id for job_id, value in current.items() if indexed.get(job_id) != value]
+            if removed:
+                self.vectors.remove_jobs(removed)
+            for start in range(0, len(changed), _EMBED_BATCH):
+                batch = changed[start : start + _EMBED_BATCH]
+                self._embed_jobs(list(db.scalars(select(Job).where(Job.id.in_(batch)))))
+            if removed or changed:
+                self.vectors.save()
+                logger.info("Job index: %d updated, %d removed", len(changed), len(removed))
+            if self._keyword_hashes != current:
+                self._keywords = BM25Index(
+                    {j.id: job_keyword_text(j) for j in db.scalars(select(Job))}
+                )
+                self._keyword_hashes = current
+            return len(current)
+
+    def _embed_jobs(self, jobs: list[Job]) -> None:
+        passages = {job.id: job_passages(job) for job in jobs}
+        vectors = self.embeddings.embed([p.text for job in jobs for p in passages[job.id]])
+        offset = 0
+        for job in jobs:
+            own = passages[job.id]
+            self.vectors.replace_job(
+                job.id,
+                job.content_hash,
+                [(p.section, p.text) for p in own],
+                vectors[offset : offset + len(own)],
+            )
+            offset += len(own)
+
+    def retrieve(
+        self,
+        query_vectors: Vectors,
+        keyword_query: str,
+        allowed_job_ids: Collection[int],
+        limit: int | None = None,
+    ) -> RetrievalResult:
+        settings = self._settings
+        limit = limit or settings.retrieval_candidates
+        semantic = self.vectors.search_jobs(query_vectors, allowed_job_ids, limit)
+        keyword = self._keywords.search(keyword_query, allowed_job_ids, limit)
+        weights = (settings.semantic_weight, settings.keyword_weight)
+        if settings.hybrid_strategy == "weighted":
+            fused = weighted_fusion(semantic, keyword, *weights)
+        else:
+            fused = reciprocal_rank_fusion(semantic, keyword, *weights, k=settings.rrf_k)
+        return RetrievalResult(semantic, keyword, fused[:limit])
+
+
+@lru_cache
+def get_retriever() -> JobRetriever:
+    return JobRetriever(get_settings(), get_embedding_service())
