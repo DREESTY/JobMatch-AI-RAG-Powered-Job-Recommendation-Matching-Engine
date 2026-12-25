@@ -1,0 +1,108 @@
+"""Application settings, loaded from environment variables or a `.env` file."""
+
+import logging
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app.schemas.ranking import RankingWeights
+
+logger = logging.getLogger(__name__)
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(BACKEND_DIR.parent / ".env", BACKEND_DIR / ".env"),
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+
+    jwt_secret: SecretStr | None = None
+    access_token_expire_minutes: int = Field(default=1440, gt=0)
+    cookie_secure: bool = False
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    database_url: str = ""
+    storage_dir: Path = Path("storage")
+    max_upload_mb: int = Field(default=5, gt=0, le=50)
+    seed_demo_jobs: bool = True
+
+    embedding_provider: Literal["sentence-transformers", "hashing"] = "sentence-transformers"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+    hybrid_strategy: Literal["rrf", "weighted"] = "rrf"
+    semantic_weight: float = Field(default=0.6, ge=0)
+    keyword_weight: float = Field(default=0.4, ge=0)
+    rrf_k: int = Field(default=60, gt=0)
+    retrieval_candidates: int = Field(default=100, gt=0)
+    max_recommendations: int = Field(default=50, gt=0)
+    min_recommendation_score: float = Field(default=50, ge=0, le=100)
+    ranking_weights: RankingWeights = RankingWeights()
+
+    llm_provider: str = "google_genai"
+    llm_model: str = "gemini-3.8-flash"
+    gemini_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=30, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_database_url(cls, value: str) -> str:
+        # Render and Railway hand out postgres:// URLs; SQLAlchemy needs the driver name.
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
+
+    @model_validator(mode="after")
+    def _finalise(self) -> "Settings":
+        if not self.storage_dir.is_absolute():
+            self.storage_dir = BACKEND_DIR / self.storage_dir
+        if not self.database_url:
+            if self.environment == "production":
+                raise ValueError("DATABASE_URL must be set in production")
+            self.database_url = f"sqlite:///{(self.storage_dir / 'jobmatch.db').as_posix()}"
+        if self.jwt_secret is None:
+            if self.environment == "production":
+                raise ValueError("JWT_SECRET must be set in production")
+            logger.warning("JWT_SECRET is not set: sessions will not survive a restart")
+            self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+        elif self.environment == "production" and len(self.jwt_secret.get_secret_value()) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 characters in production")
+        return self
+
+    @property
+    def upload_dir(self) -> Path:
+        return self.storage_dir / "uploads"
+
+    @property
+    def index_dir(self) -> Path:
+        return self.storage_dir / "index"
+
+    @property
+    def llm_configured(self) -> bool:
+        """Gemini needs a key here; other providers read their own environment variables."""
+        if self.llm_provider == "none":
+            return False
+        return self.llm_provider != "google_genai" or self.gemini_api_key is not None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

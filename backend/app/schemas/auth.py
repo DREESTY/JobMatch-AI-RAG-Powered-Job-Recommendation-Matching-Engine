@@ -1,0 +1,57 @@
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+
+from app.schemas.ranking import RankingWeights
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+# The upper bound limits the cost of hashing attacker-supplied input.
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+Password = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class RegisterRequest(BaseModel):
+    name: Name
+    email: EmailStr
+    password: NewPassword
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: Password
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    access_token: str = Field(description="For API clients; browsers use the HTTP-only cookie")
+    token_type: str = "bearer"  # noqa: S105
+    user: UserResponse
+
+
+class AccountUpdate(BaseModel):
+    name: Name
+    email: EmailStr
+    current_password: str = Field(default="", max_length=128, description="Needed to change email")
+
+
+class PasswordChange(BaseModel):
+    current_password: Password
+    new_password: NewPassword
+
+
+class AccountDelete(BaseModel):
+    password: Password
+
+
+class SettingsUpdate(BaseModel):
+    ai_explanations_enabled: bool
+    ranking_weights: RankingWeights | None = Field(description="null restores the defaults")
