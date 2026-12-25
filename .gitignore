@@ -1,0 +1,42 @@
+# Secrets & local configuration
+.env
+.env.*
+!.env.example
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Runtime data: uploaded resumes, vector indexes and local databases
+backend/storage/
+storage/
+*.db
+*.sqlite3
+*.faiss
+
+# Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+test-results/
+playwright-report/
+
+# Tooling / OS
+.vercel/
+.idea/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini
