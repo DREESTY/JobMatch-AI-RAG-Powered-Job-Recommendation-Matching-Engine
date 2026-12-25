@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import security
@@ -60,8 +61,10 @@ def session_factory(
     if engine.dialect.name == "sqlite":
         shutil.copy(sqlite_template, tmp_path / "test.db")
     else:  # a shared server given by TEST_DATABASE_URL
-        Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
+        tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+        with engine.begin() as connection:
+            connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     yield sessionmaker(engine, expire_on_commit=False)
     engine.dispose()
 
