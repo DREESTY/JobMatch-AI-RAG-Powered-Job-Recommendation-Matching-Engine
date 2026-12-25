@@ -1,0 +1,1615 @@
+title,company,location,description,required_skills,preferred_skills,min_years,max_years,experience_level,education_requirement,employment_type,category
+Python Developer Intern,Northwind Labs (Demo),"Bengaluru, India","Northwind Labs (Demo) is hiring a Python Developer Intern for its software engineering team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Build and maintain web services in Python that power our customer portal
+- Expose well-documented REST endpoints to the mobile and web teams
+- Write automated tests and take part in code reviews
+- Investigate production issues and improve response times
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Python, Django, SQL, Git, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, Redis, AWS, Unit Testing",Python; Django; SQL; Git; REST APIs,Docker; Redis; AWS; Unit Testing,0,1,intern,Bachelor's degree in Computer Science or a related field,internship,Software Engineering
+Junior Python Developer,Lumenforge (Demo),Singapore,"Lumenforge (Demo) is hiring a Junior Python Developer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Build and maintain web services in Python that power our customer portal
+- Design relational schemas and write efficient SQL queries
+- Write automated tests and take part in code reviews
+- Investigate production issues and improve response times
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, Django, SQL, Git, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, Redis, AWS, Unit Testing",Python; Django; SQL; Git; REST APIs,Docker; Redis; AWS; Unit Testing,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Python Developer,Verdant Cloud (Demo),"New York, USA","Verdant Cloud (Demo) is hiring a Python Developer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Build and maintain web services in Python that power our customer portal
+- Design relational schemas and write efficient SQL queries
+- Expose well-documented REST endpoints to the mobile and web teams
+- Investigate production issues and improve response times
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, Django, SQL, Git, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, Redis, AWS, Unit Testing",Python; Django; SQL; Git; REST APIs,Docker; Redis; AWS; Unit Testing,2,5,mid,Bachelor's degree in Computer Science or a related field,part_time,Software Engineering
+Senior Python Developer,Saffron Digital (Demo),"Austin, USA","Saffron Digital (Demo) is hiring a Senior Python Developer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Build and maintain web services in Python that power our customer portal
+- Design relational schemas and write efficient SQL queries
+- Expose well-documented REST endpoints to the mobile and web teams
+- Investigate production issues and improve response times
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, Django, SQL, Git, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, Redis, AWS, Unit Testing",Python; Django; SQL; Git; REST APIs,Docker; Redis; AWS; Unit Testing,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Junior Backend Engineer,Pinecrest Mobility (Demo),"Pune, India","Pinecrest Mobility (Demo) is hiring a Junior Backend Engineer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Model data in PostgreSQL and tune slow queries
+- Package services as containers and ship them through automated pipelines
+- Introduce caching and message queues where they remove real bottlenecks
+- Define service-level objectives and act on alerts
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, FastAPI, PostgreSQL, Docker, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Apache Kafka, Redis, AWS",Python; FastAPI; PostgreSQL; Docker; REST APIs; Git,Kubernetes; Apache Kafka; Redis; AWS,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Backend Engineer,Mistral Bay Retail (Demo),"Chennai, India","Mistral Bay Retail (Demo) is hiring a Backend Engineer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Develop asynchronous APIs that serve millions of requests per day
+- Model data in PostgreSQL and tune slow queries
+- Introduce caching and message queues where they remove real bottlenecks
+- Define service-level objectives and act on alerts
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, FastAPI, PostgreSQL, Docker, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Apache Kafka, Redis, AWS",Python; FastAPI; PostgreSQL; Docker; REST APIs; Git,Kubernetes; Apache Kafka; Redis; AWS,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior Backend Engineer,Orbitly (Demo),Singapore,"Orbitly (Demo) is hiring a Senior Backend Engineer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Develop asynchronous APIs that serve millions of requests per day
+- Package services as containers and ship them through automated pipelines
+- Introduce caching and message queues where they remove real bottlenecks
+- Define service-level objectives and act on alerts
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, FastAPI, PostgreSQL, Docker, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Apache Kafka, Redis, AWS",Python; FastAPI; PostgreSQL; Docker; REST APIs; Git,Kubernetes; Apache Kafka; Redis; AWS,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Lead Backend Engineer,Lumenforge (Demo),Singapore,"Lumenforge (Demo) is hiring a Lead Backend Engineer for its software engineering team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Develop asynchronous APIs that serve millions of requests per day
+- Model data in PostgreSQL and tune slow queries
+- Introduce caching and message queues where they remove real bottlenecks
+- Define service-level objectives and act on alerts
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Python, FastAPI, PostgreSQL, Docker, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Apache Kafka, Redis, AWS",Python; FastAPI; PostgreSQL; Docker; REST APIs; Git,Kubernetes; Apache Kafka; Redis; AWS,8,14,lead,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Junior Java Developer,Quillon Analytics (Demo),"Bengaluru, India","Quillon Analytics (Demo) is hiring a Junior Java Developer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Implement transaction processing services for the payments platform
+- Break a legacy monolith into independently deployable services
+- Integrate with banking partners through secure interfaces
+- Write unit and integration tests for critical money flows
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Java, Spring Boot, SQL, Git, OOP
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Microservices, Apache Kafka, Docker, Jenkins",Java; Spring Boot; SQL; Git; OOP,Microservices; Apache Kafka; Docker; Jenkins,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Java Developer,Pinecrest Mobility (Demo),"Delhi NCR, India","Pinecrest Mobility (Demo) is hiring a Java Developer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Implement transaction processing services for the payments platform
+- Break a legacy monolith into independently deployable services
+- Integrate with banking partners through secure interfaces
+- Profile memory and thread usage under peak load
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Java, Spring Boot, SQL, Git, OOP
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Microservices, Apache Kafka, Docker, Jenkins",Java; Spring Boot; SQL; Git; OOP,Microservices; Apache Kafka; Docker; Jenkins,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior Java Developer,Copperleaf Finance (Demo),"Hyderabad, India","Copperleaf Finance (Demo) is hiring a Senior Java Developer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Implement transaction processing services for the payments platform
+- Break a legacy monolith into independently deployable services
+- Integrate with banking partners through secure interfaces
+- Write unit and integration tests for critical money flows
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Java, Spring Boot, SQL, Git, OOP
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Microservices, Apache Kafka, Docker, Jenkins",Java; Spring Boot; SQL; Git; OOP,Microservices; Apache Kafka; Docker; Jenkins,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Frontend Developer Intern,Copperleaf Finance (Demo),"Hyderabad, India","Copperleaf Finance (Demo) is hiring a Frontend Developer Intern for its software engineering team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Turn design mock-ups into responsive, accessible interfaces
+- Build reusable components shared by several product teams
+- Work with backend developers on clear API contracts
+- Test user interfaces across browsers and devices
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of JavaScript, React, HTML, CSS, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- TypeScript, Next.js, Tailwind CSS, Web Accessibility",JavaScript; React; HTML; CSS; Git,TypeScript; Next.js; Tailwind CSS; Web Accessibility,0,1,intern,Bachelor's degree in Computer Science or a related field,internship,Software Engineering
+Junior Frontend Developer,Trellis Health (Demo),"Berlin, Germany","Trellis Health (Demo) is hiring a Junior Frontend Developer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Turn design mock-ups into responsive, accessible interfaces
+- Build reusable components shared by several product teams
+- Work with backend developers on clear API contracts
+- Test user interfaces across browsers and devices
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of JavaScript, React, HTML, CSS, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- TypeScript, Next.js, Tailwind CSS, Web Accessibility",JavaScript; React; HTML; CSS; Git,TypeScript; Next.js; Tailwind CSS; Web Accessibility,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Frontend Developer,Copperleaf Finance (Demo),"Delhi NCR, India","Copperleaf Finance (Demo) is hiring a Frontend Developer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Turn design mock-ups into responsive, accessible interfaces
+- Build reusable components shared by several product teams
+- Measure and improve page load performance
+- Work with backend developers on clear API contracts
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of JavaScript, React, HTML, CSS, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- TypeScript, Next.js, Tailwind CSS, Web Accessibility",JavaScript; React; HTML; CSS; Git,TypeScript; Next.js; Tailwind CSS; Web Accessibility,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior Frontend Developer,Orbitly (Demo),"Pune, India","Orbitly (Demo) is hiring a Senior Frontend Developer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Turn design mock-ups into responsive, accessible interfaces
+- Measure and improve page load performance
+- Work with backend developers on clear API contracts
+- Test user interfaces across browsers and devices
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of JavaScript, React, HTML, CSS, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- TypeScript, Next.js, Tailwind CSS, Web Accessibility",JavaScript; React; HTML; CSS; Git,TypeScript; Next.js; Tailwind CSS; Web Accessibility,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Junior Full Stack Developer,Mistral Bay Retail (Demo),Remote,"Mistral Bay Retail (Demo) is hiring a Junior Full Stack Developer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Deliver complete features across the user interface, API and database
+- Implement authentication, permissions and audit trails
+- Automate builds and deployments
+- Talk to users to understand what to build next
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of JavaScript, TypeScript, React, Node.js, MongoDB, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, AWS, GraphQL, CI/CD",JavaScript; TypeScript; React; Node.js; MongoDB; REST APIs,Docker; AWS; GraphQL; CI/CD,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Full Stack Developer,Stonebridge AI (Demo),"Berlin, Germany","Stonebridge AI (Demo) is hiring a Full Stack Developer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Deliver complete features across the user interface, API and database
+- Build internal tools that save our operations team hours each week
+- Implement authentication, permissions and audit trails
+- Talk to users to understand what to build next
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of JavaScript, TypeScript, React, Node.js, MongoDB, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, AWS, GraphQL, CI/CD",JavaScript; TypeScript; React; Node.js; MongoDB; REST APIs,Docker; AWS; GraphQL; CI/CD,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior Full Stack Developer,Pinecrest Mobility (Demo),"Delhi NCR, India","Pinecrest Mobility (Demo) is hiring a Senior Full Stack Developer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Build internal tools that save our operations team hours each week
+- Implement authentication, permissions and audit trails
+- Automate builds and deployments
+- Talk to users to understand what to build next
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of JavaScript, TypeScript, React, Node.js, MongoDB, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Docker, AWS, GraphQL, CI/CD",JavaScript; TypeScript; React; Node.js; MongoDB; REST APIs,Docker; AWS; GraphQL; CI/CD,5,9,senior,Bachelor's degree in Computer Science or a related field,part_time,Software Engineering
+Go Engineer,Verdant Cloud (Demo),Remote,"Verdant Cloud (Demo) is hiring a Go Engineer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Write low-latency network services for our logistics platform
+- Design protocol buffers and versioned interfaces between teams
+- Improve tracing, metrics and logs so incidents are resolved quickly
+- Run capacity tests and remove concurrency bottlenecks
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Go, gRPC, PostgreSQL, Docker, Microservices
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Observability, Redis",Go; gRPC; PostgreSQL; Docker; Microservices,Kubernetes; Observability; Redis,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior Go Engineer,Mistral Bay Retail (Demo),"Bengaluru, India","Mistral Bay Retail (Demo) is hiring a Senior Go Engineer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Write low-latency network services for our logistics platform
+- Design protocol buffers and versioned interfaces between teams
+- Improve tracing, metrics and logs so incidents are resolved quickly
+- Run capacity tests and remove concurrency bottlenecks
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Go, gRPC, PostgreSQL, Docker, Microservices
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Kubernetes, Observability, Redis",Go; gRPC; PostgreSQL; Docker; Microservices,Kubernetes; Observability; Redis,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+C++ Systems Engineer,Orbitly (Demo),Remote - India,"Orbitly (Demo) is hiring a C++ Systems Engineer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Develop performance-critical components for an embedded vision product
+- Optimise memory layout and multithreaded code
+- Debug hardware and software interaction in the lab
+- Maintain cross-platform build tooling
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of C++, Linux, Data Structures, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Python, Networking, Rust",C++; Linux; Data Structures; Git,Python; Networking; Rust,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior C++ Systems Engineer,Harborline Tech (Demo),Remote,"Harborline Tech (Demo) is hiring a Senior C++ Systems Engineer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Develop performance-critical components for an embedded vision product
+- Optimise memory layout and multithreaded code
+- Debug hardware and software interaction in the lab
+- Maintain cross-platform build tooling
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of C++, Linux, Data Structures, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Python, Networking, Rust",C++; Linux; Data Structures; Git,Python; Networking; Rust,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Junior .NET Developer,Saffron Digital (Demo),Remote,"Saffron Digital (Demo) is hiring a Junior .NET Developer for its software engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Extend the claims management system used by insurance teams
+- Write stored procedures and reporting queries
+- Migrate on-premise applications to the cloud
+- Support users during quarterly releases
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of C#, ASP.NET, SQL Server, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Azure, Angular, Unit Testing",C#; ASP.NET; SQL Server; REST APIs,Azure; Angular; Unit Testing,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+.NET Developer,Fableworks Studio (Demo),"Mumbai, India","Fableworks Studio (Demo) is hiring a .NET Developer for its software engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Extend the claims management system used by insurance teams
+- Write stored procedures and reporting queries
+- Migrate on-premise applications to the cloud
+- Support users during quarterly releases
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of C#, ASP.NET, SQL Server, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Azure, Angular, Unit Testing",C#; ASP.NET; SQL Server; REST APIs,Azure; Angular; Unit Testing,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Senior .NET Developer,Northwind Labs (Demo),"Pune, India","Northwind Labs (Demo) is hiring a Senior .NET Developer for its software engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Extend the claims management system used by insurance teams
+- Write stored procedures and reporting queries
+- Migrate on-premise applications to the cloud
+- Support users during quarterly releases
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of C#, ASP.NET, SQL Server, REST APIs
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Azure, Angular, Unit Testing",C#; ASP.NET; SQL Server; REST APIs,Azure; Angular; Unit Testing,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Software Engineering
+Data Scientist Intern,Stonebridge AI (Demo),"Hyderabad, India","Stonebridge AI (Demo) is hiring a Data Scientist Intern for its data science team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Frame business questions as measurable modelling problems
+- Build churn, demand and pricing models and explain their limits
+- Explore large customer datasets to find patterns worth acting on
+- Present findings to non-technical decision makers
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Python, Machine Learning, Statistics, SQL, Pandas, Scikit-learn
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- A/B Testing, XGBoost, Data Visualization, AWS",Python; Machine Learning; Statistics; SQL; Pandas; Scikit-learn,A/B Testing; XGBoost; Data Visualization; AWS,0,1,intern,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",internship,Data Science
+Junior Data Scientist,Copperleaf Finance (Demo),Singapore,"Copperleaf Finance (Demo) is hiring a Junior Data Scientist for its data science team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Frame business questions as measurable modelling problems
+- Build churn, demand and pricing models and explain their limits
+- Design controlled experiments and interpret the results
+- Explore large customer datasets to find patterns worth acting on
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, Machine Learning, Statistics, SQL, Pandas, Scikit-learn
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- A/B Testing, XGBoost, Data Visualization, AWS",Python; Machine Learning; Statistics; SQL; Pandas; Scikit-learn,A/B Testing; XGBoost; Data Visualization; AWS,0,2,entry,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Data Scientist,Fableworks Studio (Demo),"Austin, USA","Fableworks Studio (Demo) is hiring a Data Scientist for its data science team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Frame business questions as measurable modelling problems
+- Build churn, demand and pricing models and explain their limits
+- Design controlled experiments and interpret the results
+- Present findings to non-technical decision makers
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, Machine Learning, Statistics, SQL, Pandas, Scikit-learn
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- A/B Testing, XGBoost, Data Visualization, AWS",Python; Machine Learning; Statistics; SQL; Pandas; Scikit-learn,A/B Testing; XGBoost; Data Visualization; AWS,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Senior Data Scientist,Trellis Health (Demo),"Toronto, Canada","Trellis Health (Demo) is hiring a Senior Data Scientist for its data science team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Frame business questions as measurable modelling problems
+- Build churn, demand and pricing models and explain their limits
+- Design controlled experiments and interpret the results
+- Present findings to non-technical decision makers
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, Machine Learning, Statistics, SQL, Pandas, Scikit-learn
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- A/B Testing, XGBoost, Data Visualization, AWS",Python; Machine Learning; Statistics; SQL; Pandas; Scikit-learn,A/B Testing; XGBoost; Data Visualization; AWS,5,9,senior,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Lead Data Scientist,Harborline Tech (Demo),Remote,"Harborline Tech (Demo) is hiring a Lead Data Scientist for its data science team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Frame business questions as measurable modelling problems
+- Build churn, demand and pricing models and explain their limits
+- Design controlled experiments and interpret the results
+- Present findings to non-technical decision makers
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Python, Machine Learning, Statistics, SQL, Pandas, Scikit-learn
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- A/B Testing, XGBoost, Data Visualization, AWS",Python; Machine Learning; Statistics; SQL; Pandas; Scikit-learn,A/B Testing; XGBoost; Data Visualization; AWS,8,14,lead,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Forecasting Data Scientist,Stonebridge AI (Demo),Singapore,"Stonebridge AI (Demo) is hiring a Forecasting Data Scientist for its data science team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Forecast inventory demand for thousands of products
+- Quantify uncertainty so planners can choose safe stock levels
+- Backtest models against seasonal and promotional effects
+- Automate retraining and monitor forecast drift
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, Time Series, Statistics, Pandas, SQL
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Deep Learning, Apache Spark, MLflow",Python; Time Series; Statistics; Pandas; SQL,Deep Learning; Apache Spark; MLflow,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Senior Forecasting Data Scientist,Bluepeak Systems (Demo),"Hyderabad, India","Bluepeak Systems (Demo) is hiring a Senior Forecasting Data Scientist for its data science team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Forecast inventory demand for thousands of products
+- Quantify uncertainty so planners can choose safe stock levels
+- Backtest models against seasonal and promotional effects
+- Automate retraining and monitor forecast drift
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, Time Series, Statistics, Pandas, SQL
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Deep Learning, Apache Spark, MLflow",Python; Time Series; Statistics; Pandas; SQL,Deep Learning; Apache Spark; MLflow,5,9,senior,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Science
+Machine Learning Engineer Intern,Saffron Digital (Demo),"Berlin, Germany","Saffron Digital (Demo) is hiring a Machine Learning Engineer Intern for its ai & machine learning team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Take models from notebooks to reliable production services
+- Reduce inference latency and cost
+- Monitor model quality and detect data drift
+- Collaborate with data scientists on feature design
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Python, Machine Learning, PyTorch, Docker, SQL
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLOps, Kubernetes, Apache Spark, Model Deployment",Python; Machine Learning; PyTorch; Docker; SQL,MLOps; Kubernetes; Apache Spark; Model Deployment,0,1,intern,Bachelor's degree in Computer Science or a related field,internship,AI & Machine Learning
+Junior Machine Learning Engineer,Fableworks Studio (Demo),Remote - India,"Fableworks Studio (Demo) is hiring a Junior Machine Learning Engineer for its ai & machine learning team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Take models from notebooks to reliable production services
+- Build training pipelines with versioned data and reproducible runs
+- Reduce inference latency and cost
+- Collaborate with data scientists on feature design
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, Machine Learning, PyTorch, Docker, SQL
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLOps, Kubernetes, Apache Spark, Model Deployment",Python; Machine Learning; PyTorch; Docker; SQL,MLOps; Kubernetes; Apache Spark; Model Deployment,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Machine Learning Engineer,Orbitly (Demo),Remote,"Orbitly (Demo) is hiring a Machine Learning Engineer for its ai & machine learning team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Take models from notebooks to reliable production services
+- Build training pipelines with versioned data and reproducible runs
+- Reduce inference latency and cost
+- Monitor model quality and detect data drift
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, Machine Learning, PyTorch, Docker, SQL
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLOps, Kubernetes, Apache Spark, Model Deployment",Python; Machine Learning; PyTorch; Docker; SQL,MLOps; Kubernetes; Apache Spark; Model Deployment,2,5,mid,Bachelor's degree in Computer Science or a related field,part_time,AI & Machine Learning
+Senior Machine Learning Engineer,Harborline Tech (Demo),"Austin, USA","Harborline Tech (Demo) is hiring a Senior Machine Learning Engineer for its ai & machine learning team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Take models from notebooks to reliable production services
+- Build training pipelines with versioned data and reproducible runs
+- Reduce inference latency and cost
+- Monitor model quality and detect data drift
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, Machine Learning, PyTorch, Docker, SQL
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLOps, Kubernetes, Apache Spark, Model Deployment",Python; Machine Learning; PyTorch; Docker; SQL,MLOps; Kubernetes; Apache Spark; Model Deployment,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Lead Machine Learning Engineer,Lumenforge (Demo),"Austin, USA","Lumenforge (Demo) is hiring a Lead Machine Learning Engineer for its ai & machine learning team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Take models from notebooks to reliable production services
+- Build training pipelines with versioned data and reproducible runs
+- Reduce inference latency and cost
+- Monitor model quality and detect data drift
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Python, Machine Learning, PyTorch, Docker, SQL
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLOps, Kubernetes, Apache Spark, Model Deployment",Python; Machine Learning; PyTorch; Docker; SQL,MLOps; Kubernetes; Apache Spark; Model Deployment,8,14,lead,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Junior NLP Engineer,Pinecrest Mobility (Demo),"Hyderabad, India","Pinecrest Mobility (Demo) is hiring a Junior NLP Engineer for its ai & machine learning team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Train and evaluate text classification and entity extraction models
+- Build multilingual search over support tickets and documents
+- Curate annotation guidelines and high-quality evaluation sets
+- Fine-tune language models for domain-specific vocabulary
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, NLP, Transformers, PyTorch, Hugging Face
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- LLMs, spaCy, Semantic Search, Docker",Python; NLP; Transformers; PyTorch; Hugging Face,LLMs; spaCy; Semantic Search; Docker,0,2,entry,"Master's degree in Computer Science, AI or a related field",full_time,AI & Machine Learning
+NLP Engineer,Trellis Health (Demo),Remote,"Trellis Health (Demo) is hiring a NLP Engineer for its ai & machine learning team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Train and evaluate text classification and entity extraction models
+- Build multilingual search over support tickets and documents
+- Curate annotation guidelines and high-quality evaluation sets
+- Fine-tune language models for domain-specific vocabulary
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, NLP, Transformers, PyTorch, Hugging Face
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- LLMs, spaCy, Semantic Search, Docker",Python; NLP; Transformers; PyTorch; Hugging Face,LLMs; spaCy; Semantic Search; Docker,2,5,mid,"Master's degree in Computer Science, AI or a related field",full_time,AI & Machine Learning
+Senior NLP Engineer,Bluepeak Systems (Demo),Remote,"Bluepeak Systems (Demo) is hiring a Senior NLP Engineer for its ai & machine learning team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Train and evaluate text classification and entity extraction models
+- Build multilingual search over support tickets and documents
+- Curate annotation guidelines and high-quality evaluation sets
+- Fine-tune language models for domain-specific vocabulary
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, NLP, Transformers, PyTorch, Hugging Face
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- LLMs, spaCy, Semantic Search, Docker",Python; NLP; Transformers; PyTorch; Hugging Face,LLMs; spaCy; Semantic Search; Docker,5,9,senior,"Master's degree in Computer Science, AI or a related field",full_time,AI & Machine Learning
+Junior Generative AI Engineer,Mistral Bay Retail (Demo),"Toronto, Canada","Mistral Bay Retail (Demo) is hiring a Junior Generative AI Engineer for its ai & machine learning team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Build assistants that answer questions from company documents with citations
+- Design chunking, embedding and hybrid retrieval strategies
+- Create automated evaluations for factuality and safety
+- Prototype agent workflows with internal users
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, LLMs, RAG, LangChain, Vector Databases
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- FastAPI, Prompt Engineering, AWS, Semantic Search",Python; LLMs; RAG; LangChain; Vector Databases,FastAPI; Prompt Engineering; AWS; Semantic Search,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Generative AI Engineer,Mistral Bay Retail (Demo),"London, UK","Mistral Bay Retail (Demo) is hiring a Generative AI Engineer for its ai & machine learning team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Design chunking, embedding and hybrid retrieval strategies
+- Create automated evaluations for factuality and safety
+- Control token cost and latency in production
+- Prototype agent workflows with internal users
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, LLMs, RAG, LangChain, Vector Databases
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- FastAPI, Prompt Engineering, AWS, Semantic Search",Python; LLMs; RAG; LangChain; Vector Databases,FastAPI; Prompt Engineering; AWS; Semantic Search,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Senior Generative AI Engineer,Fableworks Studio (Demo),"Hyderabad, India","Fableworks Studio (Demo) is hiring a Senior Generative AI Engineer for its ai & machine learning team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Build assistants that answer questions from company documents with citations
+- Design chunking, embedding and hybrid retrieval strategies
+- Control token cost and latency in production
+- Prototype agent workflows with internal users
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, LLMs, RAG, LangChain, Vector Databases
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- FastAPI, Prompt Engineering, AWS, Semantic Search",Python; LLMs; RAG; LangChain; Vector Databases,FastAPI; Prompt Engineering; AWS; Semantic Search,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Computer Vision Engineer Intern,Mistral Bay Retail (Demo),Remote - India,"Mistral Bay Retail (Demo) is hiring a Computer Vision Engineer Intern for its ai & machine learning team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Develop defect detection models for factory cameras
+- Label, augment and balance image datasets
+- Deploy optimised networks to edge devices
+- Analyse failure cases together with production engineers
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Python, Computer Vision, Deep Learning, PyTorch, OpenCV
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- C++, Model Deployment, Docker",Python; Computer Vision; Deep Learning; PyTorch; OpenCV,C++; Model Deployment; Docker,0,1,intern,"Master's degree in Computer Science, AI or a related field",internship,AI & Machine Learning
+Computer Vision Engineer,Orbitly (Demo),"Chennai, India","Orbitly (Demo) is hiring a Computer Vision Engineer for its ai & machine learning team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Develop defect detection models for factory cameras
+- Label, augment and balance image datasets
+- Deploy optimised networks to edge devices
+- Analyse failure cases together with production engineers
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, Computer Vision, Deep Learning, PyTorch, OpenCV
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- C++, Model Deployment, Docker",Python; Computer Vision; Deep Learning; PyTorch; OpenCV,C++; Model Deployment; Docker,2,5,mid,"Master's degree in Computer Science, AI or a related field",full_time,AI & Machine Learning
+Senior Computer Vision Engineer,Northwind Labs (Demo),"New York, USA","Northwind Labs (Demo) is hiring a Senior Computer Vision Engineer for its ai & machine learning team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Develop defect detection models for factory cameras
+- Label, augment and balance image datasets
+- Deploy optimised networks to edge devices
+- Analyse failure cases together with production engineers
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, Computer Vision, Deep Learning, PyTorch, OpenCV
+- Master's degree in Computer Science, AI or a related field
+
+Nice to have:
+- C++, Model Deployment, Docker",Python; Computer Vision; Deep Learning; PyTorch; OpenCV,C++; Model Deployment; Docker,5,9,senior,"Master's degree in Computer Science, AI or a related field",contract,AI & Machine Learning
+MLOps Engineer,Pinecrest Mobility (Demo),Remote - India,"Pinecrest Mobility (Demo) is hiring a MLOps Engineer for its ai & machine learning team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Provide a self-service platform for training and deploying models
+- Automate model validation, rollout and rollback
+- Track experiments, features and model lineage
+- Keep GPU usage and cloud spending under control
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, MLOps, Docker, Kubernetes, CI/CD
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLflow, Terraform, AWS, Apache Airflow",Python; MLOps; Docker; Kubernetes; CI/CD,MLflow; Terraform; AWS; Apache Airflow,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Senior MLOps Engineer,Stonebridge AI (Demo),Singapore,"Stonebridge AI (Demo) is hiring a Senior MLOps Engineer for its ai & machine learning team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Provide a self-service platform for training and deploying models
+- Automate model validation, rollout and rollback
+- Track experiments, features and model lineage
+- Keep GPU usage and cloud spending under control
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, MLOps, Docker, Kubernetes, CI/CD
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- MLflow, Terraform, AWS, Apache Airflow",Python; MLOps; Docker; Kubernetes; CI/CD,MLflow; Terraform; AWS; Apache Airflow,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,AI & Machine Learning
+Data Analyst Intern,Bluepeak Systems (Demo),"Pune, India","Bluepeak Systems (Demo) is hiring a Data Analyst Intern for its analytics team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Answer questions from sales and operations with clear analyses
+- Build dashboards that teams check every morning
+- Clean and reconcile data from several source systems
+- Define metrics and document how they are calculated
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of SQL, Excel, Python, Data Visualization
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, Power BI, Statistics",SQL; Excel; Python; Data Visualization,Tableau; Power BI; Statistics,0,1,intern,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",internship,Analytics
+Junior Data Analyst,Copperleaf Finance (Demo),"London, UK","Copperleaf Finance (Demo) is hiring a Junior Data Analyst for its analytics team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Answer questions from sales and operations with clear analyses
+- Build dashboards that teams check every morning
+- Clean and reconcile data from several source systems
+- Spot unusual trends and explain what caused them
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of SQL, Excel, Python, Data Visualization
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, Power BI, Statistics",SQL; Excel; Python; Data Visualization,Tableau; Power BI; Statistics,0,2,entry,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Data Analyst,Fableworks Studio (Demo),Remote,"Fableworks Studio (Demo) is hiring a Data Analyst for its analytics team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Answer questions from sales and operations with clear analyses
+- Build dashboards that teams check every morning
+- Clean and reconcile data from several source systems
+- Define metrics and document how they are calculated
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of SQL, Excel, Python, Data Visualization
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, Power BI, Statistics",SQL; Excel; Python; Data Visualization,Tableau; Power BI; Statistics,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",contract,Analytics
+Senior Data Analyst,Trellis Health (Demo),Remote,"Trellis Health (Demo) is hiring a Senior Data Analyst for its analytics team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Answer questions from sales and operations with clear analyses
+- Build dashboards that teams check every morning
+- Clean and reconcile data from several source systems
+- Define metrics and document how they are calculated
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of SQL, Excel, Python, Data Visualization
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, Power BI, Statistics",SQL; Excel; Python; Data Visualization,Tableau; Power BI; Statistics,5,9,senior,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Junior Business Intelligence Analyst,Quillon Analytics (Demo),"Austin, USA","Quillon Analytics (Demo) is hiring a Junior Business Intelligence Analyst for its analytics team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Develop reporting models for finance and supply chain
+- Replace manual spreadsheets with governed self-service reports
+- Train business users to explore data on their own
+- Improve refresh times and data freshness
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of SQL, Power BI, Data Modeling, Excel
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- DAX, Data Warehousing, Azure",SQL; Power BI; Data Modeling; Excel,DAX; Data Warehousing; Azure,0,2,entry,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Business Intelligence Analyst,Fableworks Studio (Demo),"Berlin, Germany","Fableworks Studio (Demo) is hiring a Business Intelligence Analyst for its analytics team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Develop reporting models for finance and supply chain
+- Replace manual spreadsheets with governed self-service reports
+- Train business users to explore data on their own
+- Improve refresh times and data freshness
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of SQL, Power BI, Data Modeling, Excel
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- DAX, Data Warehousing, Azure",SQL; Power BI; Data Modeling; Excel,DAX; Data Warehousing; Azure,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Senior Business Intelligence Analyst,Lumenforge (Demo),"Bengaluru, India","Lumenforge (Demo) is hiring a Senior Business Intelligence Analyst for its analytics team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Develop reporting models for finance and supply chain
+- Replace manual spreadsheets with governed self-service reports
+- Train business users to explore data on their own
+- Improve refresh times and data freshness
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of SQL, Power BI, Data Modeling, Excel
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- DAX, Data Warehousing, Azure",SQL; Power BI; Data Modeling; Excel,DAX; Data Warehousing; Azure,5,9,senior,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Junior Product Analyst,Lumenforge (Demo),Remote,"Lumenforge (Demo) is hiring a Junior Product Analyst for its analytics team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Measure how new features change user behaviour
+- Design experiments with product managers and engineers
+- Analyse funnels, retention and cohort trends
+- Recommend what to build, change or stop
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of SQL, A/B Testing, Product Analytics, Statistics
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Python, Looker, Stakeholder Management",SQL; A/B Testing; Product Analytics; Statistics,Python; Looker; Stakeholder Management,0,2,entry,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Product Analyst,Lumenforge (Demo),"Austin, USA","Lumenforge (Demo) is hiring a Product Analyst for its analytics team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Measure how new features change user behaviour
+- Design experiments with product managers and engineers
+- Analyse funnels, retention and cohort trends
+- Recommend what to build, change or stop
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of SQL, A/B Testing, Product Analytics, Statistics
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Python, Looker, Stakeholder Management",SQL; A/B Testing; Product Analytics; Statistics,Python; Looker; Stakeholder Management,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Marketing Analyst Intern,Bluepeak Systems (Demo),"Hyderabad, India","Bluepeak Systems (Demo) is hiring a Marketing Analyst Intern for its analytics team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Track campaign performance across channels
+- Attribute sign-ups and revenue to marketing spend
+- Segment customers for targeted campaigns
+- Prepare weekly performance reviews
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Excel, Google Analytics, SQL, Data Analysis
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, A/B Testing, Python",Excel; Google Analytics; SQL; Data Analysis,Tableau; A/B Testing; Python,0,1,intern,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",internship,Analytics
+Junior Marketing Analyst,Bluepeak Systems (Demo),"Mumbai, India","Bluepeak Systems (Demo) is hiring a Junior Marketing Analyst for its analytics team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Track campaign performance across channels
+- Attribute sign-ups and revenue to marketing spend
+- Segment customers for targeted campaigns
+- Prepare weekly performance reviews
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Excel, Google Analytics, SQL, Data Analysis
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, A/B Testing, Python",Excel; Google Analytics; SQL; Data Analysis,Tableau; A/B Testing; Python,0,2,entry,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Marketing Analyst,Saffron Digital (Demo),"Delhi NCR, India","Saffron Digital (Demo) is hiring a Marketing Analyst for its analytics team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Track campaign performance across channels
+- Attribute sign-ups and revenue to marketing spend
+- Segment customers for targeted campaigns
+- Prepare weekly performance reviews
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Excel, Google Analytics, SQL, Data Analysis
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Tableau, A/B Testing, Python",Excel; Google Analytics; SQL; Data Analysis,Tableau; A/B Testing; Python,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Analytics
+Junior Data Engineer,Saffron Digital (Demo),"London, UK","Saffron Digital (Demo) is hiring a Junior Data Engineer for its data engineering team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Design warehouse schemas for reliable reporting
+- Add tests and alerts so bad data is caught early
+- Tune distributed jobs to finish faster and cost less
+- Document datasets so others can find and trust them
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Python, SQL, Apache Spark, ETL, Apache Airflow
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Apache Kafka, Snowflake, dbt, AWS",Python; SQL; Apache Spark; ETL; Apache Airflow,Apache Kafka; Snowflake; dbt; AWS,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Data Engineer,Trellis Health (Demo),Remote,"Trellis Health (Demo) is hiring a Data Engineer for its data engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Build batch and streaming pipelines that feed analytics and models
+- Design warehouse schemas for reliable reporting
+- Add tests and alerts so bad data is caught early
+- Document datasets so others can find and trust them
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Python, SQL, Apache Spark, ETL, Apache Airflow
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Apache Kafka, Snowflake, dbt, AWS",Python; SQL; Apache Spark; ETL; Apache Airflow,Apache Kafka; Snowflake; dbt; AWS,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Senior Data Engineer,Pinecrest Mobility (Demo),Remote,"Pinecrest Mobility (Demo) is hiring a Senior Data Engineer for its data engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Build batch and streaming pipelines that feed analytics and models
+- Design warehouse schemas for reliable reporting
+- Tune distributed jobs to finish faster and cost less
+- Document datasets so others can find and trust them
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Python, SQL, Apache Spark, ETL, Apache Airflow
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Apache Kafka, Snowflake, dbt, AWS",Python; SQL; Apache Spark; ETL; Apache Airflow,Apache Kafka; Snowflake; dbt; AWS,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Lead Data Engineer,Orbitly (Demo),"Hyderabad, India","Orbitly (Demo) is hiring a Lead Data Engineer for its data engineering team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Build batch and streaming pipelines that feed analytics and models
+- Add tests and alerts so bad data is caught early
+- Tune distributed jobs to finish faster and cost less
+- Document datasets so others can find and trust them
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Python, SQL, Apache Spark, ETL, Apache Airflow
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Apache Kafka, Snowflake, dbt, AWS",Python; SQL; Apache Spark; ETL; Apache Airflow,Apache Kafka; Snowflake; dbt; AWS,8,14,lead,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Analytics Engineer,Bluepeak Systems (Demo),"New York, USA","Bluepeak Systems (Demo) is hiring a Analytics Engineer for its data engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Transform raw tables into tested, documented data models
+- Create a shared semantic layer for company metrics
+- Review analytics code and teach good practices to analysts
+- Reduce duplicate logic between dashboards
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of SQL, dbt, Data Modeling, Snowflake, Git
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Python, Looker, Apache Airflow",SQL; dbt; Data Modeling; Snowflake; Git,Python; Looker; Apache Airflow,2,5,mid,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Engineering
+Senior Analytics Engineer,Bluepeak Systems (Demo),"Pune, India","Bluepeak Systems (Demo) is hiring a Senior Analytics Engineer for its data engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Transform raw tables into tested, documented data models
+- Create a shared semantic layer for company metrics
+- Review analytics code and teach good practices to analysts
+- Reduce duplicate logic between dashboards
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of SQL, dbt, Data Modeling, Snowflake, Git
+- Bachelor's degree in Statistics, Mathematics, Computer Science or similar
+
+Nice to have:
+- Python, Looker, Apache Airflow",SQL; dbt; Data Modeling; Snowflake; Git,Python; Looker; Apache Airflow,5,9,senior,"Bachelor's degree in Statistics, Mathematics, Computer Science or similar",full_time,Data Engineering
+Database Administrator,Trellis Health (Demo),"New York, USA","Trellis Health (Demo) is hiring a Database Administrator for its data engineering team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Keep production databases available, patched and backed up
+- Plan replication, failover and disaster recovery drills
+- Tune indexes and review expensive queries
+- Automate routine maintenance
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of PostgreSQL, MySQL, Linux, Bash
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- AWS, Ansible, Database Design",PostgreSQL; MySQL; Linux; Bash,AWS; Ansible; Database Design,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Senior Database Administrator,Bluepeak Systems (Demo),"Mumbai, India","Bluepeak Systems (Demo) is hiring a Senior Database Administrator for its data engineering team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Keep production databases available, patched and backed up
+- Plan replication, failover and disaster recovery drills
+- Tune indexes and review expensive queries
+- Automate routine maintenance
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of PostgreSQL, MySQL, Linux, Bash
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- AWS, Ansible, Database Design",PostgreSQL; MySQL; Linux; Bash,AWS; Ansible; Database Design,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Data Engineering
+Junior DevOps Engineer,Stonebridge AI (Demo),"Austin, USA","Stonebridge AI (Demo) is hiring a Junior DevOps Engineer for its cloud & devops team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Automate builds, tests and deployments for thirty services
+- Manage clusters and cloud resources as code
+- Improve monitoring so problems are found before customers notice
+- Harden infrastructure and manage secrets
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Linux, Docker, Kubernetes, CI/CD, AWS
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Prometheus, Python, Ansible",Linux; Docker; Kubernetes; CI/CD; AWS,Terraform; Prometheus; Python; Ansible,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+DevOps Engineer,Kaveri Softworks (Demo),"Chennai, India","Kaveri Softworks (Demo) is hiring a DevOps Engineer for its cloud & devops team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Manage clusters and cloud resources as code
+- Improve monitoring so problems are found before customers notice
+- Take part in a fair on-call rotation and lead blameless reviews
+- Harden infrastructure and manage secrets
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Linux, Docker, Kubernetes, CI/CD, AWS
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Prometheus, Python, Ansible",Linux; Docker; Kubernetes; CI/CD; AWS,Terraform; Prometheus; Python; Ansible,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Senior DevOps Engineer,Trellis Health (Demo),"Toronto, Canada","Trellis Health (Demo) is hiring a Senior DevOps Engineer for its cloud & devops team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Automate builds, tests and deployments for thirty services
+- Manage clusters and cloud resources as code
+- Take part in a fair on-call rotation and lead blameless reviews
+- Harden infrastructure and manage secrets
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Linux, Docker, Kubernetes, CI/CD, AWS
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Prometheus, Python, Ansible",Linux; Docker; Kubernetes; CI/CD; AWS,Terraform; Prometheus; Python; Ansible,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Lead DevOps Engineer,Verdant Cloud (Demo),Remote - India,"Verdant Cloud (Demo) is hiring a Lead DevOps Engineer for its cloud & devops team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Automate builds, tests and deployments for thirty services
+- Manage clusters and cloud resources as code
+- Improve monitoring so problems are found before customers notice
+- Harden infrastructure and manage secrets
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Linux, Docker, Kubernetes, CI/CD, AWS
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Prometheus, Python, Ansible",Linux; Docker; Kubernetes; CI/CD; AWS,Terraform; Prometheus; Python; Ansible,8,14,lead,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Junior Cloud Engineer,Pinecrest Mobility (Demo),"Bengaluru, India","Pinecrest Mobility (Demo) is hiring a Junior Cloud Engineer for its cloud & devops team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Design landing zones, networks and access policies
+- Migrate workloads from data centres to the cloud
+- Control cost through right-sizing and automation
+- Support application teams with reference architectures
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Azure, Infrastructure as Code, Networking, Linux
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Kubernetes, PowerShell",Azure; Infrastructure as Code; Networking; Linux,Terraform; Kubernetes; PowerShell,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Cloud Engineer,Stonebridge AI (Demo),Remote,"Stonebridge AI (Demo) is hiring a Cloud Engineer for its cloud & devops team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Design landing zones, networks and access policies
+- Migrate workloads from data centres to the cloud
+- Control cost through right-sizing and automation
+- Support application teams with reference architectures
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Azure, Infrastructure as Code, Networking, Linux
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Kubernetes, PowerShell",Azure; Infrastructure as Code; Networking; Linux,Terraform; Kubernetes; PowerShell,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Senior Cloud Engineer,Bluepeak Systems (Demo),"London, UK","Bluepeak Systems (Demo) is hiring a Senior Cloud Engineer for its cloud & devops team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Design landing zones, networks and access policies
+- Migrate workloads from data centres to the cloud
+- Control cost through right-sizing and automation
+- Support application teams with reference architectures
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Azure, Infrastructure as Code, Networking, Linux
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Terraform, Kubernetes, PowerShell",Azure; Infrastructure as Code; Networking; Linux,Terraform; Kubernetes; PowerShell,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Site Reliability Engineer,Stonebridge AI (Demo),"Berlin, Germany","Stonebridge AI (Demo) is hiring a Site Reliability Engineer for its cloud & devops team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Define reliability targets with product teams
+- Automate away repetitive operational work
+- Run game days and capacity planning
+- Lead incident response and follow-up improvements
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Linux, Kubernetes, Python, Observability, SRE
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Go, Prometheus, Grafana, Terraform",Linux; Kubernetes; Python; Observability; SRE,Go; Prometheus; Grafana; Terraform,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Senior Site Reliability Engineer,Kaveri Softworks (Demo),Remote,"Kaveri Softworks (Demo) is hiring a Senior Site Reliability Engineer for its cloud & devops team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Define reliability targets with product teams
+- Automate away repetitive operational work
+- Run game days and capacity planning
+- Lead incident response and follow-up improvements
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Linux, Kubernetes, Python, Observability, SRE
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Go, Prometheus, Grafana, Terraform",Linux; Kubernetes; Python; Observability; SRE,Go; Prometheus; Grafana; Terraform,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Cloud & DevOps
+Junior Android Developer,Saffron Digital (Demo),"Toronto, Canada","Saffron Digital (Demo) is hiring a Junior Android Developer for its mobile team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Build new screens and offline support for our delivery app
+- Reduce crashes and battery usage
+- Publish staged releases and monitor their health
+- Work with designers on smooth interactions
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Kotlin, Android, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Jetpack Compose, Firebase, Unit Testing",Kotlin; Android; REST APIs; Git,Jetpack Compose; Firebase; Unit Testing,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+Android Developer,Stonebridge AI (Demo),"New York, USA","Stonebridge AI (Demo) is hiring a Android Developer for its mobile team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Build new screens and offline support for our delivery app
+- Reduce crashes and battery usage
+- Publish staged releases and monitor their health
+- Work with designers on smooth interactions
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Kotlin, Android, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Jetpack Compose, Firebase, Unit Testing",Kotlin; Android; REST APIs; Git,Jetpack Compose; Firebase; Unit Testing,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+Senior Android Developer,Fableworks Studio (Demo),"Austin, USA","Fableworks Studio (Demo) is hiring a Senior Android Developer for its mobile team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Build new screens and offline support for our delivery app
+- Reduce crashes and battery usage
+- Publish staged releases and monitor their health
+- Work with designers on smooth interactions
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Kotlin, Android, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Jetpack Compose, Firebase, Unit Testing",Kotlin; Android; REST APIs; Git,Jetpack Compose; Firebase; Unit Testing,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+iOS Developer,Northwind Labs (Demo),"Austin, USA","Northwind Labs (Demo) is hiring a iOS Developer for its mobile team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Develop features for a personal finance app
+- Protect sensitive data with platform security features
+- Modernise older screens step by step
+- Improve accessibility for all users
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Swift, iOS, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- SwiftUI, CI/CD, Unit Testing",Swift; iOS; REST APIs; Git,SwiftUI; CI/CD; Unit Testing,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+Senior iOS Developer,Lumenforge (Demo),"Bengaluru, India","Lumenforge (Demo) is hiring a Senior iOS Developer for its mobile team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Develop features for a personal finance app
+- Protect sensitive data with platform security features
+- Modernise older screens step by step
+- Improve accessibility for all users
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Swift, iOS, REST APIs, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- SwiftUI, CI/CD, Unit Testing",Swift; iOS; REST APIs; Git,SwiftUI; CI/CD; Unit Testing,5,9,senior,Bachelor's degree in Computer Science or a related field,contract,Mobile
+Flutter Developer Intern,Saffron Digital (Demo),"Hyderabad, India","Saffron Digital (Demo) is hiring a Flutter Developer Intern for its mobile team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Ship one code base to both major mobile platforms
+- Create animations and custom widgets
+- Integrate payments, maps and push notifications
+- Fix device-specific issues reported by users
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Flutter, Dart, Firebase, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- REST APIs, Android, iOS",Flutter; Dart; Firebase; Git,REST APIs; Android; iOS,0,1,intern,Bachelor's degree in Computer Science or a related field,internship,Mobile
+Junior Flutter Developer,Orbitly (Demo),"Delhi NCR, India","Orbitly (Demo) is hiring a Junior Flutter Developer for its mobile team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Ship one code base to both major mobile platforms
+- Create animations and custom widgets
+- Integrate payments, maps and push notifications
+- Fix device-specific issues reported by users
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Flutter, Dart, Firebase, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- REST APIs, Android, iOS",Flutter; Dart; Firebase; Git,REST APIs; Android; iOS,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+Flutter Developer,Orbitly (Demo),"Delhi NCR, India","Orbitly (Demo) is hiring a Flutter Developer for its mobile team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Ship one code base to both major mobile platforms
+- Create animations and custom widgets
+- Integrate payments, maps and push notifications
+- Fix device-specific issues reported by users
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Flutter, Dart, Firebase, Git
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- REST APIs, Android, iOS",Flutter; Dart; Firebase; Git,REST APIs; Android; iOS,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Mobile
+Junior QA Automation Engineer,Northwind Labs (Demo),"Bengaluru, India","Northwind Labs (Demo) is hiring a Junior QA Automation Engineer for its quality assurance team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Design automated regression suites for web and API layers
+- Run tests in the delivery pipeline and keep them stable
+- Track quality metrics and release risks
+- Coach developers on testable design
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Test Automation, Selenium, Java, API Testing
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Cypress, Jenkins, Performance Testing",Test Automation; Selenium; Java; API Testing,Cypress; Jenkins; Performance Testing,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Quality Assurance
+QA Automation Engineer,Kaveri Softworks (Demo),Remote - India,"Kaveri Softworks (Demo) is hiring a QA Automation Engineer for its quality assurance team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Design automated regression suites for web and API layers
+- Run tests in the delivery pipeline and keep them stable
+- Track quality metrics and release risks
+- Coach developers on testable design
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Test Automation, Selenium, Java, API Testing
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Cypress, Jenkins, Performance Testing",Test Automation; Selenium; Java; API Testing,Cypress; Jenkins; Performance Testing,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Quality Assurance
+Senior QA Automation Engineer,Saffron Digital (Demo),"Delhi NCR, India","Saffron Digital (Demo) is hiring a Senior QA Automation Engineer for its quality assurance team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Design automated regression suites for web and API layers
+- Run tests in the delivery pipeline and keep them stable
+- Track quality metrics and release risks
+- Coach developers on testable design
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Test Automation, Selenium, Java, API Testing
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Cypress, Jenkins, Performance Testing",Test Automation; Selenium; Java; API Testing,Cypress; Jenkins; Performance Testing,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Quality Assurance
+QA Tester Intern,Orbitly (Demo),"New York, USA","Orbitly (Demo) is hiring a QA Tester Intern for its quality assurance team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Write and execute test cases for each release
+- Report defects with clear steps to reproduce
+- Verify fixes and explore edge cases
+- Represent the user in planning meetings
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Manual Testing, Jira, API Testing
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- SQL, Selenium, Postman",Manual Testing; Jira; API Testing,SQL; Selenium; Postman,0,1,intern,Bachelor's degree in Computer Science or a related field,internship,Quality Assurance
+Junior QA Tester,Trellis Health (Demo),Singapore,"Trellis Health (Demo) is hiring a Junior QA Tester for its quality assurance team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Write and execute test cases for each release
+- Report defects with clear steps to reproduce
+- Verify fixes and explore edge cases
+- Represent the user in planning meetings
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Manual Testing, Jira, API Testing
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- SQL, Selenium, Postman",Manual Testing; Jira; API Testing,SQL; Selenium; Postman,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Quality Assurance
+Junior Security Analyst,Northwind Labs (Demo),"New York, USA","Northwind Labs (Demo) is hiring a Junior Security Analyst for its security team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Monitor alerts and investigate suspicious activity
+- Tune detection rules to reduce noise
+- Coordinate response to security incidents
+- Run phishing awareness exercises
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Cybersecurity, SIEM, Incident Response, Networking
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Python, Vulnerability Management, Linux",Cybersecurity; SIEM; Incident Response; Networking,Python; Vulnerability Management; Linux,0,2,entry,Bachelor's degree in Computer Science or a related field,full_time,Security
+Security Analyst,Mistral Bay Retail (Demo),"Chennai, India","Mistral Bay Retail (Demo) is hiring a Security Analyst for its security team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Monitor alerts and investigate suspicious activity
+- Tune detection rules to reduce noise
+- Coordinate response to security incidents
+- Run phishing awareness exercises
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Cybersecurity, SIEM, Incident Response, Networking
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- Python, Vulnerability Management, Linux",Cybersecurity; SIEM; Incident Response; Networking,Python; Vulnerability Management; Linux,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Security
+Application Security Engineer,Copperleaf Finance (Demo),"Chennai, India","Copperleaf Finance (Demo) is hiring a Application Security Engineer for its security team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Review designs and code for security weaknesses
+- Add automated security checks to delivery pipelines
+- Test applications the way an attacker would
+- Help teams fix vulnerabilities at the root
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of OWASP, Penetration Testing, Threat Modeling, Python
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- CI/CD, Cryptography, AWS",OWASP; Penetration Testing; Threat Modeling; Python,CI/CD; Cryptography; AWS,2,5,mid,Bachelor's degree in Computer Science or a related field,full_time,Security
+Senior Application Security Engineer,Lumenforge (Demo),"London, UK","Lumenforge (Demo) is hiring a Senior Application Security Engineer for its security team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Review designs and code for security weaknesses
+- Add automated security checks to delivery pipelines
+- Test applications the way an attacker would
+- Help teams fix vulnerabilities at the root
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of OWASP, Penetration Testing, Threat Modeling, Python
+- Bachelor's degree in Computer Science or a related field
+
+Nice to have:
+- CI/CD, Cryptography, AWS",OWASP; Penetration Testing; Threat Modeling; Python,CI/CD; Cryptography; AWS,5,9,senior,Bachelor's degree in Computer Science or a related field,full_time,Security
+Junior Product Manager,Northwind Labs (Demo),Remote - India,"Northwind Labs (Demo) is hiring a Junior Product Manager for its product & management team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Prioritise a roadmap that balances value and effort
+- Write clear requirements with design and engineering
+- Measure outcomes after launch and iterate
+- Communicate decisions across the company
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Product Management, Roadmapping, User Research, Stakeholder Management
+- Bachelor's degree
+
+Nice to have:
+- SQL, A/B Testing, Agile, Product Analytics",Product Management; Roadmapping; User Research; Stakeholder Management,SQL; A/B Testing; Agile; Product Analytics,0,2,entry,Bachelor's degree,full_time,Product & Management
+Product Manager,Fableworks Studio (Demo),"Hyderabad, India","Fableworks Studio (Demo) is hiring a Product Manager for its product & management team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Discover customer problems through interviews and data
+- Prioritise a roadmap that balances value and effort
+- Write clear requirements with design and engineering
+- Measure outcomes after launch and iterate
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Product Management, Roadmapping, User Research, Stakeholder Management
+- Bachelor's degree
+
+Nice to have:
+- SQL, A/B Testing, Agile, Product Analytics",Product Management; Roadmapping; User Research; Stakeholder Management,SQL; A/B Testing; Agile; Product Analytics,2,5,mid,Bachelor's degree,full_time,Product & Management
+Senior Product Manager,Kaveri Softworks (Demo),"Austin, USA","Kaveri Softworks (Demo) is hiring a Senior Product Manager for its product & management team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Discover customer problems through interviews and data
+- Prioritise a roadmap that balances value and effort
+- Write clear requirements with design and engineering
+- Communicate decisions across the company
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Product Management, Roadmapping, User Research, Stakeholder Management
+- Bachelor's degree
+
+Nice to have:
+- SQL, A/B Testing, Agile, Product Analytics",Product Management; Roadmapping; User Research; Stakeholder Management,SQL; A/B Testing; Agile; Product Analytics,5,9,senior,Bachelor's degree,full_time,Product & Management
+Lead Product Manager,Stonebridge AI (Demo),Remote - India,"Stonebridge AI (Demo) is hiring a Lead Product Manager for its product & management team. You will set technical direction for the team, plan the roadmap with stakeholders and remain hands-on with the hardest problems.
+
+What you will do:
+- Discover customer problems through interviews and data
+- Prioritise a roadmap that balances value and effort
+- Write clear requirements with design and engineering
+- Measure outcomes after launch and iterate
+
+Requirements:
+- 8-14 years of relevant experience
+- Working knowledge of Product Management, Roadmapping, User Research, Stakeholder Management
+- Bachelor's degree
+
+Nice to have:
+- SQL, A/B Testing, Agile, Product Analytics",Product Management; Roadmapping; User Research; Stakeholder Management,SQL; A/B Testing; Agile; Product Analytics,8,14,lead,Bachelor's degree,full_time,Product & Management
+Business Analyst Intern,Mistral Bay Retail (Demo),"Pune, India","Mistral Bay Retail (Demo) is hiring a Business Analyst Intern for its product & management team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Map current processes and find where time is lost
+- Translate stakeholder needs into user stories
+- Support acceptance testing and rollout
+- Quantify the benefit of proposed changes
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Requirements Gathering, Business Analysis, Excel, User Stories
+- Bachelor's degree
+
+Nice to have:
+- SQL, Process Modeling, Jira, Power BI",Requirements Gathering; Business Analysis; Excel; User Stories,SQL; Process Modeling; Jira; Power BI,0,1,intern,Bachelor's degree,internship,Product & Management
+Junior Business Analyst,Stonebridge AI (Demo),Remote,"Stonebridge AI (Demo) is hiring a Junior Business Analyst for its product & management team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Map current processes and find where time is lost
+- Translate stakeholder needs into user stories
+- Support acceptance testing and rollout
+- Quantify the benefit of proposed changes
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Requirements Gathering, Business Analysis, Excel, User Stories
+- Bachelor's degree
+
+Nice to have:
+- SQL, Process Modeling, Jira, Power BI",Requirements Gathering; Business Analysis; Excel; User Stories,SQL; Process Modeling; Jira; Power BI,0,2,entry,Bachelor's degree,part_time,Product & Management
+Business Analyst,Kaveri Softworks (Demo),Singapore,"Kaveri Softworks (Demo) is hiring a Business Analyst for its product & management team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Map current processes and find where time is lost
+- Translate stakeholder needs into user stories
+- Support acceptance testing and rollout
+- Quantify the benefit of proposed changes
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Requirements Gathering, Business Analysis, Excel, User Stories
+- Bachelor's degree
+
+Nice to have:
+- SQL, Process Modeling, Jira, Power BI",Requirements Gathering; Business Analysis; Excel; User Stories,SQL; Process Modeling; Jira; Power BI,2,5,mid,Bachelor's degree,part_time,Product & Management
+Senior Business Analyst,Northwind Labs (Demo),"London, UK","Northwind Labs (Demo) is hiring a Senior Business Analyst for its product & management team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Map current processes and find where time is lost
+- Translate stakeholder needs into user stories
+- Support acceptance testing and rollout
+- Quantify the benefit of proposed changes
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Requirements Gathering, Business Analysis, Excel, User Stories
+- Bachelor's degree
+
+Nice to have:
+- SQL, Process Modeling, Jira, Power BI",Requirements Gathering; Business Analysis; Excel; User Stories,SQL; Process Modeling; Jira; Power BI,5,9,senior,Bachelor's degree,full_time,Product & Management
+UX Designer Intern,Copperleaf Finance (Demo),Remote,"Copperleaf Finance (Demo) is hiring a UX Designer Intern for its design team. This is a learning-focused internship with a dedicated mentor and a real project that you will present at the end.
+
+What you will do:
+- Plan and run usability tests
+- Turn research into flows, wireframes and prototypes
+- Maintain a consistent component library
+- Work alongside developers until the details are right
+
+Requirements:
+- No prior professional experience is needed
+- Working knowledge of Figma, User Research, Wireframing, Prototyping
+
+Nice to have:
+- Design Systems, Web Accessibility, HTML",Figma; User Research; Wireframing; Prototyping,Design Systems; Web Accessibility; HTML,0,1,intern,,internship,Design
+Junior UX Designer,Bluepeak Systems (Demo),"New York, USA","Bluepeak Systems (Demo) is hiring a Junior UX Designer for its design team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Plan and run usability tests
+- Turn research into flows, wireframes and prototypes
+- Maintain a consistent component library
+- Work alongside developers until the details are right
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Figma, User Research, Wireframing, Prototyping
+
+Nice to have:
+- Design Systems, Web Accessibility, HTML",Figma; User Research; Wireframing; Prototyping,Design Systems; Web Accessibility; HTML,0,2,entry,,full_time,Design
+UX Designer,Northwind Labs (Demo),Remote,"Northwind Labs (Demo) is hiring a UX Designer for its design team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Plan and run usability tests
+- Turn research into flows, wireframes and prototypes
+- Maintain a consistent component library
+- Work alongside developers until the details are right
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Figma, User Research, Wireframing, Prototyping
+
+Nice to have:
+- Design Systems, Web Accessibility, HTML",Figma; User Research; Wireframing; Prototyping,Design Systems; Web Accessibility; HTML,2,5,mid,,full_time,Design
+Senior UX Designer,Kaveri Softworks (Demo),Singapore,"Kaveri Softworks (Demo) is hiring a Senior UX Designer for its design team. You will lead the design of larger initiatives, review the work of others and mentor less experienced colleagues.
+
+What you will do:
+- Plan and run usability tests
+- Turn research into flows, wireframes and prototypes
+- Maintain a consistent component library
+- Work alongside developers until the details are right
+
+Requirements:
+- 5-9 years of relevant experience
+- Working knowledge of Figma, User Research, Wireframing, Prototyping
+
+Nice to have:
+- Design Systems, Web Accessibility, HTML",Figma; User Research; Wireframing; Prototyping,Design Systems; Web Accessibility; HTML,5,9,senior,,full_time,Design
+Junior Technical Writer,Mistral Bay Retail (Demo),"Bengaluru, India","Mistral Bay Retail (Demo) is hiring a Junior Technical Writer for its other team. This is an entry-level role. Internships, coursework and personal projects count, and you will be paired with an experienced colleague.
+
+What you will do:
+- Write tutorials and API references for developers
+- Interview engineers and test instructions yourself
+- Organise documentation so that answers are easy to find
+- Measure what readers struggle with and improve it
+
+Requirements:
+- 0-2 years of relevant experience
+- Working knowledge of Technical Writing, Git, REST APIs
+
+Nice to have:
+- Python, HTML, User Research",Technical Writing; Git; REST APIs,Python; HTML; User Research,0,2,entry,,full_time,Other
+Technical Writer,Copperleaf Finance (Demo),"Bengaluru, India","Copperleaf Finance (Demo) is hiring a Technical Writer for its other team. You will own features from design to production and work independently day to day.
+
+What you will do:
+- Write tutorials and API references for developers
+- Interview engineers and test instructions yourself
+- Organise documentation so that answers are easy to find
+- Measure what readers struggle with and improve it
+
+Requirements:
+- 2-5 years of relevant experience
+- Working knowledge of Technical Writing, Git, REST APIs
+
+Nice to have:
+- Python, HTML, User Research",Technical Writing; Git; REST APIs,Python; HTML; User Research,2,5,mid,,full_time,Other
