@@ -1,0 +1,153 @@
+import path from "node:path";
+
+import { expect, type Page, test } from "@playwright/test";
+
+const RESUME = path.join(__dirname, "fixtures", "sample-resume.pdf");
+const PASSWORD = "correct-horse-battery";
+
+/** With SCREENSHOTS=1 the images of the README are written while the tests run. */
+async function screenshot(page: Page, name: string) {
+  if (!process.env.SCREENSHOTS) return;
+  await page.getByRole("button", { name: "Close toast" }).evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: path.join(__dirname, "../../docs/screenshots", `${name}.png`) });
+}
+
+async function register(page: Page) {
+  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Name").fill("Asha Rao");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  return email;
+}
+
+async function uploadResume(page: Page) {
+  await page.getByLabel("Choose your resume or drop it here").setInputFiles(RESUME);
+  await expect(page.getByText("sample-resume.pdf")).toBeVisible();
+}
+
+test("from registration to recommendations, analysis and skill gaps", async ({ page }) => {
+  await page.goto("/");
+  await screenshot(page, "landing");
+  const email = await register(page);
+
+  // Resume upload fills the profile, which can be corrected.
+  await uploadResume(page);
+  await expect(page.getByLabel("Headline")).toHaveValue("Data Analyst");
+  await expect(page.getByRole("button", { name: "Remove Tableau" })).toBeVisible();
+  await page.getByLabel("Preferred locations").fill("India");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("You have unsaved changes.")).toBeHidden();
+  await screenshot(page, "profile");
+
+  // Recommendations are ranked and lead with fitting jobs.
+  await page.getByRole("button", { name: "Find my matches" }).click();
+  await expect(page).toHaveURL(/\/recommendations$/);
+  const cards = page.getByRole("article");
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.first()).toContainText(/Analyst/);
+  await screenshot(page, "recommendations");
+
+  // Filters are applied and kept in the URL.
+  await page.getByLabel("Category").selectOption("Analytics");
+  await expect(page).toHaveURL(/category=Analytics/);
+  await expect(page.getByText(/^\d+ recommendations?$/)).toBeVisible();
+
+  // The detail page explains the score.
+  await cards.first().getByRole("link", { name: /View details/ }).click();
+  await expect(page.getByRole("heading", { name: "Match explanation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How the score is made" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Evidence from your resume" })).toBeVisible();
+  await screenshot(page, "match-detail");
+  if (process.env.SCREENSHOTS) {
+    await page.getByRole("heading", { name: "Your skills against the job" }).scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 420);
+    await screenshot(page, "match-evidence");
+  }
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/category=Analytics/);
+
+  await page.getByRole("link", { name: "Skill gaps" }).click();
+  await expect(page.getByRole("heading", { name: "Skills that would raise your scores the most" })).toBeVisible();
+  await screenshot(page, "skill-gaps");
+
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByText("Average match score")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your best recent matches" })).toBeVisible();
+  await screenshot(page, "dashboard");
+
+  // Log out, and back in to the page that was requested.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/skill-gaps");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/skill-gaps$/);
+});
+
+test("natural-language search, own jobs and settings", async ({ page }) => {
+  await register(page);
+  await uploadResume(page);
+
+  await page.getByRole("link", { name: "Find jobs" }).click();
+  await page.getByLabel("Search jobs").fill("data analyst internships requiring SQL and Python");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Understood as")).toBeVisible();
+  await expect(page.getByRole("article").first()).toContainText("Data Analyst Intern");
+  await screenshot(page, "job-search");
+
+  await page.getByRole("link", { name: "Add jobs" }).click();
+  await page.getByRole("tab", { name: "Single job" }).click();
+  await page.getByLabel("Title").fill("Retail Insights Analyst");
+  await page.getByLabel("Company").fill("E2E Test Company");
+  await page.getByLabel("Location").fill("Pune, India");
+  await page.getByLabel("Description").fill("Build Tableau dashboards and write SQL queries for our retail stores. Python is a plus.");
+  await page.getByRole("button", { name: "Add job", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Retail Insights Analyst", level: 1 })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Match score/ })).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete job" }).click();
+  await expect(page).toHaveURL(/\/jobs$/);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Location").fill("0.5");
+  await page.getByRole("button", { name: "Save weights" }).click();
+  await expect(page.getByRole("button", { name: "Restore defaults" })).toBeEnabled();
+  await screenshot(page, "settings");
+  await page.getByRole("button", { name: "Restore defaults" }).click();
+  await expect(page.getByRole("button", { name: "Restore defaults" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByLabel("Confirm with your password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("problems are explained", async ({ page }) => {
+  await register(page);
+  await page.getByLabel("Choose your resume or drop it here").setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a pdf") });
+  await expect(page.getByText(/does not look like a valid PDF/)).toBeVisible();
+  await page.goto("/recommendations");
+  await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible();
+  await page.goto("/jobs/999999999");
+  await expect(page.getByRole("heading", { name: "This job is not available" })).toBeVisible();
+});
+
+test("works on a phone without horizontal scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await register(page);
+  await uploadResume(page);
+  for (const [link, heading] of [["Find jobs", "Find jobs"], ["Settings", "Settings"], ["Dashboard", /Hello/]] as const) {
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("link", { name: link }).click();
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `overflow on ${link}`).toBeLessThanOrEqual(0);
+  }
+});
