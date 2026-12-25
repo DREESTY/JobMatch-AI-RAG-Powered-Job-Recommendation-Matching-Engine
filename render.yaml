@@ -1,0 +1,33 @@
+# Render blueprint for the API and its database. The frontend is deployed to Vercel.
+databases:
+  - name: jobmatch-db
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: jobmatch-api
+    runtime: docker
+    rootDir: backend
+    # The embedding model needs about 1 GB of memory. On a smaller plan, set
+    # EMBEDDING_PROVIDER=hashing and accept lexical instead of semantic matching.
+    plan: standard
+    healthCheckPath: /api/health
+    disk:
+      name: jobmatch-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobmatch-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
