@@ -1,0 +1,118 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { FileUser, LayoutDashboard, LogOut, Menu, Search, Settings, Sparkles, TrendingUp, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { api, ApiError, errorMessage } from "@/lib/api";
+import { useMe } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+
+import { Logo } from "./logo";
+import { ErrorState, Skeleton } from "./states";
+
+const LINKS = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/recommendations", label: "Recommended", icon: Sparkles },
+  { href: "/jobs", label: "Find jobs", icon: Search },
+  { href: "/skill-gaps", label: "Skill gaps", icon: TrendingUp },
+  { href: "/profile", label: "Resume & profile", icon: FileUser },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  // Remembers where the menu was opened, so that navigating closes it.
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === pathname;
+  const signedOut = me.error instanceof ApiError && me.error.status === 401;
+
+  useEffect(() => {
+    if (signedOut) router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [signedOut, router]);
+
+  async function logOut() {
+    try {
+      await api("/auth/logout", { method: "POST" });
+      // A full page load drops all cached data of this user.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  if (me.isError && !signedOut) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-20">
+        <ErrorState error={me.error} onRetry={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+      <a href="#content" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        Skip to content
+      </a>
+      <div className="sticky top-0 z-30 bg-navy text-white lg:h-dvh">
+        <div className="flex h-full flex-col [background-image:radial-gradient(22rem_18rem_at_0%_100%,#5b38d866,transparent)]">
+          <div className="flex items-center justify-between px-4 py-3 lg:px-6 lg:py-6">
+            <Link href="/dashboard">
+              <Logo />
+            </Link>
+            <button
+              type="button"
+              className="grid size-10 place-items-center rounded-xl hover:bg-white/10 lg:hidden"
+              aria-expanded={menuOpen}
+              aria-controls="navigation"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              onClick={() => setMenuPath(menuOpen ? null : pathname)}
+            >
+              {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+          </div>
+          <div id="navigation" className={cn("flex-1 flex-col px-3 pb-4 lg:flex", menuOpen ? "flex" : "hidden")}>
+            <nav aria-label="Main" className="space-y-1">
+              {LINKS.map(({ href, label, icon: Icon }) => {
+                const active = pathname === href || pathname.startsWith(`${href}/`);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
+                      active ? "bg-white/14 text-white" : "text-white/65 hover:bg-white/8 hover:text-white",
+                    )}
+                  >
+                    <Icon className="size-[18px]" aria-hidden />
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="mt-4 flex items-center gap-3 border-t border-white/12 px-2 pt-4 lg:mt-auto">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{me.data?.name}</p>
+                <p className="truncate text-xs text-white/60">{me.data?.email}</p>
+              </div>
+              <button type="button" onClick={logOut} aria-label="Log out" title="Log out" className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
+                <LogOut className="size-[18px]" aria-hidden />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <main id="content" className="mx-auto w-full max-w-[1240px] px-4 py-7 sm:px-8 lg:py-10">
+        {me.data ? children : <Skeleton className="h-80" />}
+      </main>
+    </div>
+  );
+}
