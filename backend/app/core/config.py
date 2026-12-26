@@ -1,6 +1,7 @@
 """Application settings, loaded from environment variables or a `.env` file."""
 
 import logging
+import re
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -53,6 +54,67 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     llm_timeout_seconds: float = Field(default=30, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
+
+    # Real job discovery. Providers without credentials work as they are.
+    job_sync_enabled: bool = True
+    job_sync_countries: Annotated[list[str], NoDecode] = ["IN"]
+    job_sync_queries: Annotated[list[str], NoDecode] = [
+        "software engineer",
+        "python developer",
+        "frontend developer",
+        "data analyst",
+        "data scientist",
+        "machine learning engineer",
+        "devops engineer",
+        "product manager",
+    ]
+    job_sync_max_pages: int = Field(default=3, ge=1, le=20)
+    job_request_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    job_max_retries: int = Field(default=3, ge=0, le=6)
+    # Jobs that no source has confirmed for this long are hidden.
+    job_stale_days: int = Field(default=21, ge=1)
+    # Hidden jobs are deleted after this time.
+    job_retention_days: int = Field(default=30, ge=1)
+    job_live_search_enabled: bool = True
+    # Lets an external scheduler start a synchronisation without a user account.
+    job_sync_token: SecretStr | None = None
+    adzuna_app_id: SecretStr | None = None
+    adzuna_app_key: SecretStr | None = None
+    jooble_api_key: SecretStr | None = None
+    jooble_domain: str = "in.jooble.org"
+    jooble_location: str = "India"
+
+    @field_validator("job_sync_queries", mode="before")
+    @classmethod
+    def _split_queries(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [query.strip() for query in value.split(",") if query.strip()]
+        return value
+
+    @field_validator("job_sync_countries", mode="before")
+    @classmethod
+    def _split_countries(cls, value: object) -> object:
+        codes = value.split(",") if isinstance(value, str) else value
+        if isinstance(codes, list):
+            codes = [str(code).strip().upper() for code in codes if str(code).strip()]
+            if not codes or any(not re.fullmatch(r"[A-Z]{2}", code) for code in codes):
+                raise ValueError("must list two-letter country codes, e.g. IN,GB")
+        return codes
+
+    @field_validator("jooble_domain")
+    @classmethod
+    def _official_domain(cls, value: str) -> str:
+        # The key is part of the request path, so it must not go to another host.
+        if not re.fullmatch(r"([a-z]{2}\.)?jooble\.org", value):
+            raise ValueError("must be jooble.org or a regional domain such as in.jooble.org")
+        return value
+
+    @field_validator("job_sync_token")
+    @classmethod
+    def _long_token(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < 32:
+            raise ValueError("must have at least 32 characters")
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod
