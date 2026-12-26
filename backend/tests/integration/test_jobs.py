@@ -1,7 +1,5 @@
 import pytest
 
-from app.api.routes import jobs as jobs_route
-from app.core.errors import UpstreamError
 from app.rag.retriever import JobRetriever
 from app.schemas.jobs import JobCreate
 from app.services import job_service
@@ -96,7 +94,7 @@ def test_imported_jobs_are_private(client, new_client, db, retriever):
     assert other.get(f"/api/jobs/{job_id}").status_code == 404
     assert other.delete(f"/api/jobs/{job_id}").status_code == 404
     assert search(other, "data analyst").json()["total"] == 0
-    assert other.get("/api/jobs/facets").json() == {"categories": [], "locations": []}
+    assert not any(other.get("/api/jobs/facets").json().values())
 
 
 def test_shared_jobs_are_visible_to_all_but_not_deletable(client, db, retriever):
@@ -110,9 +108,10 @@ def test_demo_jobs_are_seeded_once_and_labelled(client, db, retriever):
     created = job_service.seed_demo_jobs(db, retriever)
     assert created >= 100
     assert job_service.seed_demo_jobs(db, retriever) == 0
-    page = client.get("/api/jobs", params={"page_size": 50}).json()
+    assert client.get("/api/jobs").json()["total"] == 0  # never mixed with real jobs
+    page = client.get("/api/jobs", params={"page_size": 50, "demo": True}).json()
     assert page["total"] == created
-    assert all(job["is_synthetic"] for job in page["items"])
+    assert all(job["is_demo"] for job in page["items"])
 
 
 def test_list_filters_sorting_and_pagination(client):
@@ -151,7 +150,7 @@ def test_search_understands_and_applies_the_query(client):
 def test_search_relaxes_inferred_but_not_explicit_filters(client):
     ingest_csv(client)
     relaxed = search(client, "part-time iOS developer").json()
-    assert relaxed["interpretation"]["relaxed"]
+    assert "ignored" in relaxed["interpretation"]["relaxation"]
     assert relaxed["items"][0]["job"]["title"] == "Senior iOS Developer"
     strict = search(client, "iOS developer", filters={"employment_type": "part_time"}).json()
     assert strict["total"] == 0
@@ -177,17 +176,3 @@ def test_search_includes_match_scores_for_candidates(ready_client):
 def test_empty_catalogue(client):
     assert client.get("/api/jobs").json()["total"] == 0
     assert search(client, "python").json()["total"] == 0
-
-
-def test_external_import(client, monkeypatch):
-    record = JobCreate(**job_payload(source_url="https://example.com/job"))
-    monkeypatch.setattr(jobs_route, "fetch_arbeitnow", lambda query, limit: [record])
-    assert client.post("/api/jobs/ingest/external", json={"query": "sql"}).json()["created"] == 1
-    [job] = client.get("/api/jobs").json()["items"]
-    assert (job["source"], job["is_synthetic"]) == ("Arbeitnow", False)
-
-    def fail(query, limit):
-        raise UpstreamError("The external job API is unavailable.")
-
-    monkeypatch.setattr(jobs_route, "fetch_arbeitnow", fail)
-    assert client.post("/api/jobs/ingest/external", json={}).status_code == 502

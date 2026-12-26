@@ -71,7 +71,9 @@ def test_protected_endpoints_need_a_valid_session(anonymous):
     for method, path in [
         ("get", "/api/auth/me"),
         ("get", "/api/resume/profile"),
-        ("get", "/api/jobs"),
+        ("post", "/api/jobs"),
+        ("post", "/api/jobs/search/live"),
+        ("get", "/api/admin/jobs/providers"),
         ("get", "/api/recommendations"),
         ("post", "/api/recommendations/generate"),
         ("get", "/api/analysis/dashboard"),

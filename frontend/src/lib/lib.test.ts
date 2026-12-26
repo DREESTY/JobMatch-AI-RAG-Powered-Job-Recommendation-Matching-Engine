@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mockApi } from "@/test/utils";
 
 import { api, ApiError, toQueryString } from "./api";
-import { matchLabel, plural, timeAgo, yearsLabel } from "./format";
+import { externalUrl, matchLabel, plural, postedLabel, salaryLabel, timeAgo, yearsLabel } from "./format";
 
 describe("api", () => {
   it("leaves empty filters out of the query string", () => {
@@ -56,5 +56,29 @@ describe("format", () => {
     const now = Date.parse("2026-01-01T12:00:00Z");
     expect(timeAgo("2026-01-01T11:59:50Z", now)).toBe("just now");
     expect(timeAgo("2026-01-01T09:00:00Z", now)).toBe("3 h ago");
+    expect(timeAgo("2025-12-29T12:00:00Z", now)).toBe("3 days ago");
+  });
+
+  it("says what a date means and never invents one", () => {
+    const now = Date.parse("2026-01-01T12:00:00Z");
+    const dates = { source_published_at: "2026-01-01T09:00:00Z", source_date_is_update: false, first_seen_at: "2026-01-01T11:00:00Z" };
+    expect(postedLabel(dates, now)).toBe("Posted 3 h ago");
+    expect(postedLabel({ ...dates, source_date_is_update: true }, now)).toBe("Updated 3 h ago");
+    expect(postedLabel({ ...dates, source_published_at: null }, now)).toBe("Date not stated, found 1 h ago");
+  });
+
+  it("shows the salary only as far as it is stated", () => {
+    const none = { salary_min: null, salary_max: null, salary_currency: null, salary_period: null, salary_text: null };
+    expect(salaryLabel(none)).toBeNull();
+    expect(salaryLabel({ ...none, salary_text: "$20/hour" })).toBe("$20/hour");
+    expect(salaryLabel({ ...none, salary_min: 50000, salary_max: 70000, salary_currency: "EUR", salary_period: "year" })).toBe("EUR 50,000–70,000 per year");
+    expect(salaryLabel({ ...none, salary_min: 50000, salary_currency: "EUR" })).toBe("EUR from 50,000");
+    expect(salaryLabel({ ...none, salary_max: 9, salary_currency: "EUR" })).toBe("EUR up to 9");
+  });
+
+  it("only accepts web addresses as links", () => {
+    expect(externalUrl("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+    expect(externalUrl("javascript:alert(1)")).toBeUndefined();
+    expect(externalUrl(null)).toBeUndefined();
   });
 });

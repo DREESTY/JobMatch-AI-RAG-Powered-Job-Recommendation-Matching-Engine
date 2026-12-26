@@ -47,6 +47,10 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   // Recommendations are ranked and lead with fitting jobs.
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/\/recommendations$/);
+  // The demo jobs are the same on every machine. Real ones come and go.
+  await page.getByRole("button", { name: "Demo data" }).click();
+  await expect(page.getByText("They are not vacancies.")).toBeVisible();
+  await page.getByRole("button", { name: "Find my matches" }).click();
   const cards = page.getByRole("article");
   await expect(cards.first()).toBeVisible();
   await expect(cards.first()).toContainText(/Analyst/);
@@ -72,10 +76,12 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   await expect(page).toHaveURL(/category=Analytics/);
 
   await page.getByRole("link", { name: "Skill gaps" }).click();
+  await page.getByRole("button", { name: "Demo data" }).click();
   await expect(page.getByRole("heading", { name: "Skills that would raise your scores the most" })).toBeVisible();
   await screenshot(page, "skill-gaps");
 
   await page.getByRole("link", { name: "Dashboard" }).click();
+  await page.getByRole("button", { name: "Demo data" }).click();
   await expect(page.getByText("Average match score")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your best recent matches" })).toBeVisible();
   await screenshot(page, "dashboard");
@@ -96,6 +102,7 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await uploadResume(page);
 
   await page.getByRole("link", { name: "Find jobs" }).click();
+  await page.getByRole("button", { name: "Demo data" }).click();
   await page.getByLabel("Search jobs").fill("data analyst internships requiring SQL and Python");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Understood as")).toBeVisible();
@@ -127,6 +134,30 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await page.getByLabel("Confirm with your password").fill(PASSWORD);
   await page.getByRole("button", { name: "Delete permanently" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("visitors see real jobs or why there are none", async ({ page, request }) => {
+  const { active_jobs: open } = await (await request.get("/api/jobs/statistics")).json();
+  await page.goto("/jobs");
+  await expect(page.getByRole("heading", { name: "Find jobs", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  if (!open) {
+    await expect(page.getByText(/No real jobs have been synchronized yet/)).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(0);
+    await page.getByRole("button", { name: "View demo data" }).click();
+    await expect(page.getByRole("article").first()).toContainText("DEMO");
+    await expect(page.getByRole("link", { name: /^Apply/ })).toHaveCount(0);
+    return;
+  }
+  const card = page.getByRole("article").first();
+  await expect(card).toContainText("Real job");
+  const apply = card.getByRole("link", { name: /^Apply/ });
+  await expect(apply).toHaveAttribute("href", /^https?:\/\//);
+  await expect(apply).toHaveAttribute("target", "_blank");
+  await screenshot(page, "real-jobs");
+  await card.getByRole("link", { name: /View details/ }).click();
+  await expect(page.getByText("Last verified")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Job description" })).toBeVisible();
 });
 
 test("problems are explained", async ({ page }) => {

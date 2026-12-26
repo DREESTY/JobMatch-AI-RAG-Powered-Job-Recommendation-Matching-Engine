@@ -68,7 +68,10 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
+      # Tests must not depend on the job boards, so nothing is synchronised here.
       - run: docker compose up --build --detach --wait --wait-timeout 420
+        env:
+          JOB_SYNC_ENABLED: "false"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

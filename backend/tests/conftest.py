@@ -12,9 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.deps import get_session_factory
 from app.core import security
 from app.core.config import Settings, get_settings
-from app.core.rate_limit import login_limiter
+from app.core.rate_limit import live_search_limiter, login_limiter, search_limiter
 from app.database.session import Base, build_engine, get_db
 from app.llm.client import get_llm_client
 from app.main import create_app
@@ -91,10 +92,13 @@ def app(settings, session_factory, retriever):
     application.dependency_overrides |= {
         get_settings: lambda: settings,
         get_db: override_db,
+        get_session_factory: lambda: session_factory,
         get_retriever: lambda: retriever,
         get_llm_client: lambda: None,
     }
     login_limiter._failures.clear()
+    search_limiter.clear()
+    live_search_limiter.clear()
     return application
 
 

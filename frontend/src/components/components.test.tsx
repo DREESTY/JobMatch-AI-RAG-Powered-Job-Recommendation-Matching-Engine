@@ -59,14 +59,15 @@ describe("RecommendationCard", () => {
   it("shows score, skills, compatibility, demo label and a working link", () => {
     render(
       <RecommendationCard
-        item={{ job, score: 78.4, skill_match_percent: 50, experience_compatibility: "strong", matched_skills: ["SQL"], missing_skills: ["Excel"], created_at: job.created_at }}
+        item={{ job, score: 78.4, skill_match_percent: 50, experience_compatibility: "strong", matched_skills: ["SQL"], missing_skills: ["Excel"], created_at: job.first_seen_at }}
       />,
     );
     expect(screen.getByRole("img", { name: "Match score 78 out of 100, Strong match" })).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: "Required skills matched" })).toHaveAttribute("aria-valuenow", "50");
-    expect(screen.getByText("Demo listing")).toBeInTheDocument();
+    expect(screen.getByText("DEMO")).toBeInTheDocument();
     expect(screen.getByText("Experience fits")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /View details of Data Analyst/ })).toHaveAttribute("href", "/jobs/7");
+    expect(screen.queryByRole("link", { name: /Apply/ })).not.toBeInTheDocument();
   });
 });
 

@@ -54,7 +54,7 @@ def test_generating_without_jobs_gives_an_empty_result(client):
     assert recommendations(client)["total"] == 0
     assert client.get("/api/analysis/skill-gaps").json()["jobs_analysed"] == 0
     dashboard = client.get("/api/analysis/dashboard").json()
-    assert (dashboard["total_jobs"], dashboard["average_score"]) == (0, None)
+    assert (dashboard["recommended_jobs"], dashboard["average_score"]) == (0, None)
 
 
 def test_results_become_stale_when_profile_jobs_or_weights_change(ready_client):
@@ -220,8 +220,8 @@ def test_skill_gaps_by_category(ready_client):
 def test_dashboard_is_computed_from_the_stored_results(ready_client):
     items = recommendations(ready_client)["items"]
     dashboard = ready_client.get("/api/analysis/dashboard").json()
-    assert dashboard["total_jobs"] == 5
-    assert dashboard["synthetic_jobs"] == 0
+    # The user's own CSV rows are matched, but are not counted as discovered jobs.
+    assert dashboard["catalogue"]["active_jobs"] == 0
     assert dashboard["recommended_jobs"] == 5
     assert dashboard["average_score"] == pytest.approx(sum(i["score"] for i in items) / 5, abs=0.06)
     assert dashboard["top_matched_skills"][0] == {"skill": "Python", "count": 3}

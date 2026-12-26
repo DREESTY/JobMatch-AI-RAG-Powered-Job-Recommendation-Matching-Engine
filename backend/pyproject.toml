@@ -13,7 +13,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106"]
+"tests/**" = ["S105", "S106", "S608"]
 "scripts/**" = ["S311", "E501"]
 "app/utils/skills.py" = ["RUF012"]
 "app/jobs/preprocessing.py" = ["E501"]
@@ -36,5 +36,8 @@ follow_imports = "skip"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["model: needs the real sentence-transformers model (downloaded on first use)"]
+markers = [
+    "model: needs the real sentence-transformers model (downloaded on first use)",
+    "live: calls the real job providers; skipped unless LIVE_PROVIDER_TESTS=1",
+]
 filterwarnings = ["ignore::DeprecationWarning"]

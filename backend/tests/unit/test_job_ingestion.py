@@ -1,8 +1,7 @@
-import httpx
 import pytest
 
-from app.core.errors import UnprocessableError, UpstreamError
-from app.jobs.ingestion import fetch_arbeitnow, parse_csv
+from app.core.errors import UnprocessableError
+from app.jobs.csv_import import parse_csv
 from app.jobs.preprocessing import build_job, classify_category, html_to_text
 from app.schemas.jobs import JobCreate
 from app.services.job_service import DEMO_JOBS_PATH, interpret_query
@@ -81,7 +80,7 @@ Nice to have:
         assert job.experience_level == "senior"
         assert job.education_level == "bachelor"
         assert job.is_remote
-        assert job.employment_type == "full_time"
+        assert job.employment_type is None  # not stated, so not guessed
         assert job.category == "Software Engineering"
 
     def test_explicit_values_win(self):
@@ -111,46 +110,6 @@ Nice to have:
         markup = "&lt;p&gt;We &amp;amp; you&lt;/p&gt;&lt;ul&gt;&lt;li&gt;SQL&lt;/li&gt;&lt;/ul&gt;"
         assert html_to_text(markup) == "We & you\n\n- SQL"
         assert html_to_text("<script>alert(1)</script><p>Safe</p>") == "Safe"
-
-
-class TestArbeitnow:
-    posting = {  # noqa: RUF012
-        "title": "Python Engineer",
-        "company_name": "Acme",
-        "location": "Berlin",
-        "remote": True,
-        "url": "https://www.arbeitnow.com/jobs/1",
-        "tags": ["Engineering"],
-        "description": "<p>Python, Docker and PostgreSQL for our web platform team.</p>",
-    }
-
-    def client(self, *pages) -> httpx.Client:
-        def respond(request: httpx.Request) -> httpx.Response:
-            page = int(request.url.params["page"])
-            return httpx.Response(200, json={"data": pages[page - 1] if page <= len(pages) else []})
-
-        return httpx.Client(transport=httpx.MockTransport(respond))
-
-    def test_filters_by_query_and_keeps_the_source_link(self):
-        baker = {**self.posting, "title": "Baker", "description": "<p>Bake bread every day.</p>"}
-        [job] = fetch_arbeitnow("python", 10, self.client([baker, self.posting]))
-        assert job.title == "Python Engineer"
-        assert job.is_remote
-        assert job.source_url == "https://www.arbeitnow.com/jobs/1"
-
-    def test_without_query_only_technical_jobs_and_limit(self):
-        baker = {**self.posting, "title": "Baker", "description": "<p>Bake bread every day.</p>"}
-        jobs = fetch_arbeitnow("", 2, self.client([baker, self.posting], [self.posting] * 5))
-        assert [job.title for job in jobs] == ["Python Engineer"] * 2
-
-    @pytest.mark.parametrize(
-        "response",
-        [httpx.Response(500), httpx.Response(200, text="<html>"), httpx.Response(200, json={})],
-    )
-    def test_upstream_problems_become_one_error_type(self, response):
-        client = httpx.Client(transport=httpx.MockTransport(lambda _: response))
-        with pytest.raises(UpstreamError):
-            fetch_arbeitnow("python", 5, client)
 
 
 def test_demo_dataset_is_valid_varied_and_labelled():

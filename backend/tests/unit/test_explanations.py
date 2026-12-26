@@ -52,7 +52,6 @@ def job():
         experience_level="mid",
         education_level="bachelor",
         education_requirement="Bachelor's degree",
-        is_remote=False,
     )
 
 

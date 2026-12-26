@@ -44,7 +44,6 @@ def job(**overrides) -> Job:
             "education_level": "bachelor",
             "education_requirement": "",
             "location": "Pune, India",
-            "is_remote": False,
             **overrides,
         }
     )
@@ -149,7 +148,7 @@ def test_location():
     assert component(score(pune), "location").score == 100
     assert component(score(pune, job(location="Berlin, Germany")), "location").score == 0
     assert component(score(), "location") is None  # no preference stated
-    remote = job(location="Remote", is_remote=True)
+    remote = job(location=None, remote_status="remote")
     assert component(score(pune, remote), "location").score == 100
     on_site = profile(preferred_locations=["Pune"], open_to_remote=False)
     assert component(score(on_site, remote), "location").score == 0
