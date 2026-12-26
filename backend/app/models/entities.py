@@ -46,6 +46,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     # Bumped on password change so that previously issued tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # Granted on the server with `python -m app.cli admin EMAIL`; never through the API.
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     ai_explanations_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # Per-user override of RANKING_WEIGHTS; null means "use the server defaults".
     ranking_weights: Mapped[dict[str, float] | None] = mapped_column(JSON(none_as_null=True))
@@ -115,23 +117,136 @@ class Job(Base):
     )
     title: Mapped[str] = mapped_column(String(200))
     company: Mapped[str] = mapped_column(String(200))
-    location: Mapped[str] = mapped_column(String(200))
-    is_remote: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Null means that the source does not say; it does not mean remote.
+    location: Mapped[str | None] = mapped_column(String(200))
+    # Countries open to candidates, separated by ", ".
+    country: Mapped[str | None] = mapped_column(Text)
+    remote_status: Mapped[str | None] = mapped_column(String(10), index=True)
     category: Mapped[str] = mapped_column(String(60), index=True)
     description: Mapped[str] = mapped_column(Text)
     required_skills: Mapped[list[str]] = mapped_column(JSON, default=list)
     preferred_skills: Mapped[list[str]] = mapped_column(JSON, default=list)
     min_years: Mapped[float | None] = mapped_column(Float)
     max_years: Mapped[float | None] = mapped_column(Float)
-    experience_level: Mapped[str] = mapped_column(String(20), index=True)
+    experience_level: Mapped[str | None] = mapped_column(String(20), index=True)
     education_level: Mapped[str] = mapped_column(String(20), default="none")
     education_requirement: Mapped[str] = mapped_column(String(300), default="")
-    employment_type: Mapped[str] = mapped_column(String(20), index=True)
-    source: Mapped[str] = mapped_column(String(40))
-    source_url: Mapped[str | None] = mapped_column(String(1000))
-    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+    employment_type: Mapped[str | None] = mapped_column(String(20), index=True)
+    # Pay as stated by the source, never estimated. Some sources only publish free text.
+    salary_min: Mapped[float | None] = mapped_column(Float)
+    salary_max: Mapped[float | None] = mapped_column(Float)
+    salary_currency: Mapped[str | None] = mapped_column(String(3))
+    salary_period: Mapped[str | None] = mapped_column(String(10))
+    salary_text: Mapped[str | None] = mapped_column(String(200))
+    # Some sources only provide the beginning of the description.
+    description_is_excerpt: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # Where the job comes from. For provider jobs these mirror the primary JobSource.
+    source_name: Mapped[str] = mapped_column(String(40), index=True)
+    external_job_id: Mapped[str | None] = mapped_column(String(255))
+    source_url: Mapped[str | None] = mapped_column(String(2000))
+    original_application_url: Mapped[str | None] = mapped_column(String(2000))
+    source_published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    # Some sources only publish the date of the last change.
+    source_date_is_update: Mapped[bool] = mapped_column(Boolean, default=False)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # When a source last confirmed the vacancy; null for jobs without a live source.
+    last_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    inactive_reason: Mapped[str | None] = mapped_column(String(20))
+    inactive_since: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Normalised company and title, to find the same vacancy at another source.
+    dedupe_key: Mapped[str | None] = mapped_column(String(64), index=True)
+
+    sources: Mapped[list["JobSource"]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="JobSource.id",
+    )
+
+    @property
+    def is_remote(self) -> bool:
+        return self.remote_status == "remote"
+
+    @property
+    def countries(self) -> list[str]:
+        return self.country.split(", ") if self.country else []
+
+
+class JobSource(Base):
+    """One listing of a job at a provider. A job found at several providers has several."""
+
+    __tablename__ = "job_sources"
+    __table_args__ = (UniqueConstraint("provider", "external_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(30))
+    external_id: Mapped[str] = mapped_column(String(255))
+    source_name: Mapped[str] = mapped_column(String(40))
+    source_url: Mapped[str] = mapped_column(String(2000))
+    application_url: Mapped[str] = mapped_column(String(2000))
+    # The application URL without tracking parameters.
+    canonical_url: Mapped[str] = mapped_column(String(2000), index=True)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    date_is_update: Mapped[bool] = mapped_column(Boolean, default=False)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_verified_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # When the provider was last asked about this listing, whatever the answer.
+    last_checked_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    inactive_reason: Mapped[str | None] = mapped_column(String(20))
+
+    job: Mapped[Job] = relationship(back_populates="sources")
+
+
+class ProviderState(Base):
+    """Synchronisation state. Kept in the database so that restarts lose nothing."""
+
+    __tablename__ = "provider_states"
+
+    provider: Mapped[str] = mapped_column(String(30), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Set while a synchronisation runs. An abandoned lease expires.
+    locked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SyncRun(Base):
+    """Log of one synchronisation or live search at one provider."""
+
+    __tablename__ = "sync_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(30), index=True)
+    trigger: Mapped[str] = mapped_column(String(10))
+    # Normalised search words of a live search. Never linked to a user.
+    query: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(10), default="running")
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    requests: Mapped[int] = mapped_column(Integer, default=0)
+    fetched: Mapped[int] = mapped_column(Integer, default=0)
+    created: Mapped[int] = mapped_column(Integer, default=0)
+    updated: Mapped[int] = mapped_column(Integer, default=0)
+    unchanged: Mapped[int] = mapped_column(Integer, default=0)
+    # Listings that were merged into a job from another source or a repost.
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
+    invalid: Mapped[int] = mapped_column(Integer, default=0)
+    deactivated: Mapped[int] = mapped_column(Integer, default=0)
+    error_kind: Mapped[str | None] = mapped_column(String(20))
+    error: Mapped[str | None] = mapped_column(String(500))
 
 
 class Recommendation(Base):
