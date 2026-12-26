@@ -48,7 +48,7 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/\/recommendations$/);
   // The demo jobs are the same on every machine. Real ones come and go.
-  await page.getByRole("button", { name: "Demo data" }).click();
+  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await expect(page.getByText("They are not vacancies.")).toBeVisible();
   await page.getByRole("button", { name: "Find my matches" }).click();
   const cards = page.getByRole("article");
@@ -76,12 +76,12 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   await expect(page).toHaveURL(/category=Analytics/);
 
   await page.getByRole("link", { name: "Skill gaps" }).click();
-  await page.getByRole("button", { name: "Demo data" }).click();
+  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Skills that would raise your scores the most" })).toBeVisible();
   await screenshot(page, "skill-gaps");
 
   await page.getByRole("link", { name: "Dashboard" }).click();
-  await page.getByRole("button", { name: "Demo data" }).click();
+  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await expect(page.getByText("Average match score")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your best recent matches" })).toBeVisible();
   await screenshot(page, "dashboard");
@@ -102,7 +102,7 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await uploadResume(page);
 
   await page.getByRole("link", { name: "Find jobs" }).click();
-  await page.getByRole("button", { name: "Demo data" }).click();
+  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await page.getByLabel("Search jobs").fill("data analyst internships requiring SQL and Python");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Understood as")).toBeVisible();
