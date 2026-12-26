@@ -18,7 +18,8 @@ services:
 
   backend:
     build: ./backend
-    environment:
+    image: jobmatchai-backend
+    environment: &backend-environment
       # A password with characters such as @ or / must be URL-encoded.
       DATABASE_URL: postgresql://${POSTGRES_USER:-jobmatch}:${POSTGRES_PASSWORD:-jobmatch}@db:5432/${POSTGRES_DB:-jobmatch}
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -41,12 +42,46 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
       LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      JOB_SYNC_ENABLED: ${JOB_SYNC_ENABLED:-true}
+      JOB_SYNC_COUNTRIES: ${JOB_SYNC_COUNTRIES:-IN}
+      JOB_SYNC_QUERIES: ${JOB_SYNC_QUERIES:-}
+      JOB_SYNC_MAX_PAGES: ${JOB_SYNC_MAX_PAGES:-3}
+      JOB_REQUEST_TIMEOUT_SECONDS: ${JOB_REQUEST_TIMEOUT_SECONDS:-30}
+      JOB_MAX_RETRIES: ${JOB_MAX_RETRIES:-3}
+      JOB_STALE_DAYS: ${JOB_STALE_DAYS:-21}
+      JOB_RETENTION_DAYS: ${JOB_RETENTION_DAYS:-30}
+      JOB_LIVE_SEARCH_ENABLED: ${JOB_LIVE_SEARCH_ENABLED:-true}
+      JOB_SYNC_TOKEN: ${JOB_SYNC_TOKEN:-}
+      ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      JOOBLE_API_KEY: ${JOOBLE_API_KEY:-}
+      JOOBLE_DOMAIN: ${JOOBLE_DOMAIN:-in.jooble.org}
+      JOOBLE_LOCATION: ${JOOBLE_LOCATION:-India}
     volumes:
       - backend-data:/data # uploaded resumes and the vector index
     ports:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Fetches real jobs from the job boards on schedule. Same image as the backend.
+  worker:
+    image: jobmatchai-backend
+    pull_policy: never
+    command: ["python", "-m", "app.worker"]
+    environment: *backend-environment
+    healthcheck:
+      # A round takes minutes at most, so an old heartbeat means that the loop hangs.
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/worker-heartbeat') > 1800)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 900s
+      start_interval: 5s
+      retries: 3
+    depends_on:
+      backend: # has migrated the database when it is healthy
         condition: service_healthy
     restart: unless-stopped
 

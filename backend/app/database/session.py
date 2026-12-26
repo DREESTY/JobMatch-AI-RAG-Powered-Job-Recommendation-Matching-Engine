@@ -14,7 +14,7 @@ class Base(DeclarativeBase):
 def build_engine(url: str) -> Engine:
     if not url.startswith("sqlite"):
         return create_engine(url, pool_pre_ping=True)
-    engine = create_engine(url, connect_args={"check_same_thread": False})
+    engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
 
     @event.listens_for(engine, "connect")
     def _enable_foreign_keys(connection, _record) -> None:  # type: ignore[no-untyped-def]

@@ -31,3 +31,37 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Also set here, because users can search these job boards directly.
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      - key: JOOBLE_API_KEY
+        sync: false
+
+  # Fetches real jobs. Every run synchronises only the providers that are due.
+  - type: cron
+    name: jobmatch-sync
+    runtime: docker
+    rootDir: backend
+    plan: starter
+    schedule: "*/30 * * * *"
+    dockerCommand: python -m app.cli sync --due
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobmatch-db
+          property: connectionString
+      - key: JWT_SECRET
+        fromService:
+          name: jobmatch-api
+          type: web
+          envVarKey: JWT_SECRET
+      - key: ADZUNA_APP_ID
+        fromService: { name: jobmatch-api, type: web, envVarKey: ADZUNA_APP_ID }
+      - key: ADZUNA_APP_KEY
+        fromService: { name: jobmatch-api, type: web, envVarKey: ADZUNA_APP_KEY }
+      - key: JOOBLE_API_KEY
+        fromService: { name: jobmatch-api, type: web, envVarKey: JOOBLE_API_KEY }

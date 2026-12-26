@@ -1,165 +1,305 @@
-"""Read jobs from CSV files and external APIs."""
+"""Synchronise the shared catalogue with one provider."""
 
-import csv
-import io
-import re
-from dataclasses import dataclass, field
+import logging
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 import httpx
-from pydantic import ValidationError
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from app.core.errors import UnprocessableError, UpstreamError
-from app.jobs.preprocessing import html_to_text
-from app.schemas.jobs import JobCreate, RowError
-from app.utils.skills import category_of, extract_skills
-from app.utils.text import tokenize
+from app.core.config import Settings
+from app.jobs import freshness
+from app.jobs.deduplication import canonical_url, dedupe_key, find_same_vacancy
+from app.jobs.normalization import job_fields, payload_hash
+from app.jobs.providers.base import JobProvider, Page, ProviderClient, ProviderError
+from app.jobs.schemas import ProviderJob, ProviderQuery, Trigger
+from app.models import Job, JobSource, ProviderState, SyncRun, utcnow
 
-MAX_CSV_ROWS = 2000
+logger = logging.getLogger(__name__)
 
-# Common column names in public job datasets, mapped to ours.
-_COLUMN_ALIASES = {
-    "job_title": "title", "position": "title", "role": "title",
-    "company_name": "company", "employer": "company", "organization": "company",
-    "job_location": "location", "city": "location",
-    "job_description": "description", "details": "description", "summary": "description",
-    "skills": "required_skills", "required": "required_skills",
-    "skills_required": "required_skills",
-    "nice_to_have": "preferred_skills", "optional_skills": "preferred_skills",
-    "education": "education_requirement", "education_requirements": "education_requirement",
-    "job_type": "employment_type", "type": "employment_type", "work_type": "employment_type",
-    "level": "experience_level", "seniority": "experience_level",
-    "url": "source_url", "link": "source_url", "job_url": "source_url", "remote": "is_remote",
-}  # fmt: skip
-_REQUIRED_COLUMNS = {"title", "company", "location", "description"}
-_LEVEL_ALIASES = {
-    "internship": "intern", "entry_level": "entry", "junior": "entry", "associate": "entry",
-    "mid_level": "mid", "mid_senior": "senior", "mid_senior_level": "senior",
-    "senior_level": "senior", "principal": "lead", "director": "lead",
-}  # fmt: skip
+# A run that has held its lease for longer was killed.
+LEASE = timedelta(minutes=30)
+# Short transactions, because SQLite allows only one writer at a time.
+_COMMIT_EVERY = 20
+
+SessionFactory = Callable[[], Session]
 
 
-@dataclass
-class ParsedJobs:
-    jobs: list[JobCreate] = field(default_factory=list)
-    errors: list[RowError] = field(default_factory=list)
+@dataclass(frozen=True)
+class SyncOptions:
+    """Replaceable parts of the HTTP client, for tests."""
+
+    transport: httpx.BaseTransport | None = None
+    sleep: Callable[[float], None] | None = None
 
 
-def _key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
+def provider_state(db: Session, key: str) -> ProviderState:
+    state = db.get(ProviderState, key)
+    if state is None:
+        state = ProviderState(provider=key, enabled=True, consecutive_failures=0)
+        db.add(state)
+        try:
+            db.commit()
+        except IntegrityError:  # another process was faster
+            db.rollback()
+            state = db.get_one(ProviderState, key)
+    return state
 
 
-def parse_csv(content: bytes) -> ParsedJobs:
-    """Parse a CSV file. Invalid rows are reported and do not stop the others."""
-    if not content.strip():
-        raise UnprocessableError("The CSV file is empty.")
-    try:
-        text = content.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = content.decode("cp1252", errors="replace")
-    if "\x00" in text:
-        raise UnprocessableError("The file is not a text CSV file.")
-
-    reader = csv.reader(io.StringIO(text, newline=""))
-    result = ParsedJobs()
-    try:
-        header = next(reader)
-        columns = [_COLUMN_ALIASES.get(_key(name), _key(name)) for name in header]
-        if absent := sorted(_REQUIRED_COLUMNS - set(columns)):
-            raise UnprocessableError(f"The CSV file is missing columns: {', '.join(absent)}.")
-        for row in reader:
-            if not any(cell.strip() for cell in row):
-                continue
-            if len(result.jobs) + len(result.errors) >= MAX_CSV_ROWS:
-                raise UnprocessableError(f"The CSV file has more than {MAX_CSV_ROWS} rows.")
-            values: dict[str, str] = {}
-            for column, cell in zip(columns, row, strict=False):
-                if column in JobCreate.model_fields and cell.strip():
-                    values.setdefault(column, cell.strip())
-            try:
-                result.jobs.append(JobCreate.model_validate(_convert(values)))
-            except ValidationError as exc:
-                error = exc.errors()[0]
-                location = ".".join(str(part) for part in error["loc"])
-                message = f"{location}: {error['msg']}" if location else error["msg"]
-                result.errors.append(RowError(row=reader.line_num, message=message))
-    except csv.Error as exc:
-        raise UnprocessableError(f"The CSV file could not be read: {exc}") from exc
-    if not result.jobs and not result.errors:
-        raise UnprocessableError("The CSV file contains no job rows.")
-    return result
-
-
-def _convert(values: dict[str, str]) -> dict[str, object]:
-    converted: dict[str, object] = dict(values)
-    for column in ("required_skills", "preferred_skills"):
-        if column in values:
-            separator = r"[;|]" if re.search(r"[;|]", values[column]) else ","
-            converted[column] = [
-                item.strip(" []'\"") for item in re.split(separator, values[column])
-                if item.strip(" []'\"")
-            ]  # fmt: skip
-    if "employment_type" in values:
-        converted["employment_type"] = _key(values["employment_type"])
-    if "experience_level" in values:
-        level = _key(values["experience_level"])
-        converted["experience_level"] = _LEVEL_ALIASES.get(level, level)
-    return converted
-
-
-ARBEITNOW_URL = "https://www.arbeitnow.com/api/job-board-api"
-ARBEITNOW_SOURCE = "Arbeitnow"
-_ARBEITNOW_MAX_PAGES = 3
-
-
-def fetch_arbeitnow(query: str, limit: int, client: httpx.Client | None = None) -> list[JobCreate]:
-    """Fetch current openings from Arbeitnow's free public job board API.
-
-    The API has no search parameter, so filtering happens here. Without a query, only
-    postings that mention several technical skills are kept.
-    """
-    wanted = set(tokenize(query))
-    jobs: list[JobCreate] = []
-    owns_client = client is None
-    client = client or httpx.Client(timeout=15, follow_redirects=True)
-    try:
-        for page in range(1, _ARBEITNOW_MAX_PAGES + 1):
-            response = client.get(ARBEITNOW_URL, params={"page": page})
-            response.raise_for_status()
-            postings = response.json()["data"]
-            for posting in postings:
-                description = html_to_text(posting["description"])
-                if not _is_relevant(posting, description, wanted):
-                    continue
-                try:
-                    jobs.append(_from_arbeitnow(posting, description))
-                except ValidationError:
-                    continue  # e.g. a posting without a usable description
-                if len(jobs) >= limit:
-                    return jobs
-            if not postings:
-                break
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-        raise UpstreamError("The external job API is unavailable. Please try again later.") from exc
-    finally:
-        if owns_client:
-            client.close()
-    return jobs
-
-
-def _is_relevant(posting: dict, description: str, wanted: set[str]) -> bool:  # type: ignore[type-arg]
-    if wanted:
-        labels = " ".join([posting["title"], *posting.get("tags", [])])
-        return wanted <= set(tokenize(f"{labels} {' '.join(extract_skills(description))}"))
-    technical = [s for s in extract_skills(description) if category_of(s) != "Soft Skills"]
-    return len(technical) >= 3
-
-
-def _from_arbeitnow(posting: dict, description: str) -> JobCreate:  # type: ignore[type-arg]
-    return JobCreate(
-        title=posting["title"][:200],
-        company=posting["company_name"][:200],
-        location=(posting.get("location") or "Not specified")[:200],
-        description=description[:30000],
-        is_remote=bool(posting.get("remote")),
-        source_url=posting.get("url"),
+def requests_today(db: Session, key: str, now: datetime) -> int:
+    used = db.scalar(
+        select(func.sum(SyncRun.requests)).where(
+            SyncRun.provider == key, SyncRun.started_at > now - timedelta(days=1)
+        )
     )
+    return used or 0
+
+
+def _acquire(db: Session, key: str, now: datetime) -> bool:
+    """Take the lease of a provider. Atomic, so it also works between processes."""
+    result = db.execute(
+        update(ProviderState)
+        .where(
+            ProviderState.provider == key,
+            or_(ProviderState.locked_at.is_(None), ProviderState.locked_at < now - LEASE),
+        )
+        .values(locked_at=now)
+    )
+    db.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+def synchronise(
+    session_factory: SessionFactory,
+    settings: Settings,
+    provider: JobProvider,
+    trigger: Trigger,
+    query: ProviderQuery | None = None,
+    options: SyncOptions | None = None,
+) -> SyncRun | None:
+    """Fetch, normalise and store the listings of one provider.
+
+    Listings are committed in small groups, so a failure keeps what was already read.
+    Returns None if the provider is busy, not usable or out of its daily budget.
+    """
+    key = provider.info.key
+    options = options or SyncOptions()
+    started = utcnow()
+    with session_factory() as db:
+        state = provider_state(db, key)
+        if not provider.configured or not state.enabled:
+            return None
+        budget = provider.info.daily_requests
+        if budget is not None and requests_today(db, key, started) >= budget:
+            logger.info("%s: the daily request budget is used up", key)
+            return None
+        if not _acquire(db, key, started):
+            return None
+        # A killed run cannot have finished its log entry.
+        db.execute(
+            update(SyncRun)
+            .where(SyncRun.provider == key, SyncRun.status == "running")
+            .values(status="failed", error_kind="interrupted", error="The run was interrupted.")
+        )
+        run = SyncRun(
+            provider=key,
+            trigger=trigger,
+            query=query.label() if query else None,
+            status="running",
+            started_at=started,
+        )
+        db.add(run)
+        db.commit()
+        try:
+            _run(db, settings, provider, run, query, options)
+        except Exception as exc:
+            db.rollback()
+            logger.error("%s: synchronisation failed (%s)", key, type(exc).__name__, exc_info=True)
+            run.status = "failed"
+            run.error_kind = "internal"
+            run.error = "Internal error. See the server log."
+        finally:
+            _finish(db, run, trigger)
+        db.expunge(run)
+        return run
+
+
+def _run(
+    db: Session,
+    settings: Settings,
+    provider: JobProvider,
+    run: SyncRun,
+    query: ProviderQuery | None,
+    options: SyncOptions,
+) -> None:
+    client = ProviderClient(
+        settings,
+        provider.info.request_interval if query is None else 0.3,
+        options.transport,
+        **({"sleep": options.sleep} if options.sleep else {}),
+        # Somebody waits for a live search, so it does not retry for long.
+        max_retries=None if query is None else 1,
+    )
+    with client:
+        pages = provider.fetch(client) if query is None else provider.search(client, query)
+        seen: set[str] = set()
+        try:
+            for page in _within_budget(db, provider, client, pages):
+                run.invalid += page.invalid
+                for number, listing in enumerate(page.jobs, start=1):
+                    # Overlapping pages and searches repeat listings.
+                    if listing.external_id in seen:
+                        continue
+                    seen.add(listing.external_id)
+                    _store(db, provider, listing, run)
+                    if number % _COMMIT_EVERY == 0:
+                        db.commit()
+                run.requests = client.requests
+                db.commit()
+            run.status = "success"
+        except ProviderError as exc:
+            db.rollback()
+            run.status = "partial" if run.fetched else "failed"
+            run.error_kind, run.error = exc.kind, str(exc)
+            logger.warning("%s: %s after %d listings", provider.info.key, exc.kind, run.fetched)
+
+        if query is None:
+            now = utcnow()
+            if run.status == "success" and run.invalid == 0:
+                # An unreadable listing may be one that is still open.
+                run.deactivated += freshness.close_missing(
+                    db, provider, run.started_at, run.fetched
+                )
+            if run.status == "success" and run.fetched:
+                run.deactivated += freshness.verify_unseen(db, provider, client, now)
+                run.deactivated += freshness.hide_stale(
+                    db, provider.info.key, now, settings.job_stale_days
+                )
+            run.deactivated += freshness.expire(db, now)
+            freshness.purge(db, now, settings.job_retention_days)
+        run.requests = client.requests
+        db.commit()
+
+
+def _within_budget(
+    db: Session, provider: JobProvider, client: ProviderClient, pages: Iterator[Page]
+) -> Iterator[Page]:
+    budget = provider.info.daily_requests
+    used = requests_today(db, provider.info.key, utcnow()) if budget is not None else 0
+    for page in pages:
+        yield page
+        if budget is not None and used + client.requests >= budget:
+            break
+
+
+def _finish(db: Session, run: SyncRun, trigger: Trigger) -> None:
+    now = utcnow()
+    run.finished_at = now
+    state = db.get_one(ProviderState, run.provider)
+    state.locked_at = None
+    if trigger != "search":  # a live search does not replace the regular synchronisation
+        state.last_attempt_at = now
+        if run.status == "failed":
+            state.consecutive_failures += 1
+        else:
+            state.last_success_at = now
+            state.consecutive_failures = 0
+    db.commit()
+    logger.info(
+        "%s: %s, %d fetched, %d new, %d updated, %d duplicates, %d invalid, %d hidden",
+        run.provider, run.status, run.fetched, run.created, run.updated, run.duplicates,
+        run.invalid, run.deactivated,
+    )  # fmt: skip
+
+
+def _store(db: Session, provider: JobProvider, listing: ProviderJob, run: SyncRun) -> None:
+    now = utcnow()
+    if listing.expires_at is not None and listing.expires_at <= now:
+        return  # already over; a known listing is closed by the expiry check
+    run.fetched += 1
+    digest = payload_hash(listing)
+    source = db.scalar(
+        select(JobSource).where(
+            JobSource.provider == provider.info.key,
+            JobSource.external_id == listing.external_id,
+        )
+    )
+    if source is None:
+        _add(db, provider, listing, digest, run, now)
+        return
+
+    job = source.job
+    was_active, is_primary = source.is_active, job.external_job_id == source.external_id
+    source.last_seen_at = source.last_verified_at = source.last_checked_at = now
+    source.is_active, source.inactive_reason = True, None
+    job.last_seen_at = job.last_verified_at = now
+    changed = source.payload_hash != digest
+    if changed:
+        _copy_listing(source, listing, digest)
+    if not job.is_active:
+        job.is_active, job.inactive_reason, job.inactive_since = True, None, None
+        is_primary = True
+    if is_primary and (changed or not was_active):
+        _apply(job, job_fields(listing, provider.info.name))
+    if changed or not was_active:
+        run.updated += 1
+    else:
+        run.unchanged += 1
+
+
+def _add(
+    db: Session,
+    provider: JobProvider,
+    listing: ProviderJob,
+    digest: str,
+    run: SyncRun,
+    now: datetime,
+) -> None:
+    fields = job_fields(listing, provider.info.name)
+    canonical = canonical_url(listing.application_url)
+    key = dedupe_key(fields["company"], fields["title"])
+    job = find_same_vacancy(db, provider.info.key, canonical, key, fields)
+    source = JobSource(
+        provider=provider.info.key,
+        external_id=listing.external_id,
+        source_name=provider.info.name,
+        first_seen_at=now,
+        last_seen_at=now,
+        last_verified_at=now,
+        last_checked_at=now,
+        is_active=True,
+    )
+    _copy_listing(source, listing, digest)
+    if job is None:
+        job = Job(first_seen_at=now, is_active=True, is_demo=False)
+        _apply(job, fields)
+        db.add(job)
+        run.created += 1
+    else:
+        run.duplicates += 1
+        # A closed job that reappears, or a full text instead of an excerpt, wins.
+        if not job.is_active or (job.description_is_excerpt and not listing.description_is_excerpt):
+            _apply(job, fields)
+        job.is_active, job.inactive_reason, job.inactive_since = True, None, None
+    job.last_seen_at = job.last_verified_at = now
+    job.sources.append(source)
+    db.flush()
+
+
+def _copy_listing(source: JobSource, listing: ProviderJob, digest: str) -> None:
+    source.source_url = listing.source_url
+    source.application_url = listing.application_url
+    source.canonical_url = canonical_url(listing.application_url)
+    source.published_at = listing.published_at
+    source.date_is_update = listing.date_is_update
+    source.expires_at = listing.expires_at
+    source.payload_hash = digest
+
+
+def _apply(job: Job, fields: dict[str, object]) -> None:
+    for name, value in fields.items():
+        setattr(job, name, value)
+    job.dedupe_key = dedupe_key(job.company, job.title)
