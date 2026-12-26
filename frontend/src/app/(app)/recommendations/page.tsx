@@ -3,7 +3,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 
-import { JobFilterFields } from "@/components/filters";
+import { CatalogueSwitch, DemoNotice, NoRealJobs } from "@/components/catalogue";
+import { JobFilterFields, NO_FILTERS } from "@/components/filters";
 import { RecommendationCard } from "@/components/job-card";
 import { GenerateButton, NeedsMatches, NeedsProfile, StaleNotice } from "@/components/match-status";
 import { PageHeader } from "@/components/page-header";
@@ -20,19 +21,16 @@ import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 
 const DEFAULTS = {
-  title: "",
-  company: "",
-  location: "",
-  category: "",
-  experience_level: "",
-  employment_type: "",
+  ...NO_FILTERS,
+  demo: "",
   min_score: "",
   page: "1",
 };
 
 export default function RecommendationsPage() {
   const [filters, setFilters] = useUrlState(DEFAULTS);
-  const facets = useFacets();
+  const demo = filters.demo === "true";
+  const facets = useFacets(demo);
   const profile = useProfile();
   const query = useQuery({
     queryKey: ["recommendations", filters],
@@ -47,19 +45,29 @@ export default function RecommendationsPage() {
       <PageHeader
         title="Recommended jobs"
         description="The jobs that fit your profile best. Scores describe fit, not the chance of being hired."
-        action={generated && !query.data?.is_stale ? <GenerateButton /> : undefined}
+        action={generated && !query.data?.is_stale ? <GenerateButton demo={demo} /> : undefined}
       />
+      <div className="mb-5">
+        <CatalogueSwitch demo={demo} onChange={(value) => setFilters({ ...DEFAULTS, demo: value ? "true" : "" })} />
+      </div>
+      {demo && <DemoNotice />}
       {query.isPending || profile.isPending ? (
         <LoadingCards className="h-80" />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : !generated ? (
-        profile.data?.is_matchable ? <NeedsMatches /> : <NeedsProfile />
+        !profile.data?.is_matchable ? (
+          <NeedsProfile />
+        ) : !demo && facets.data && !facets.data.categories.length ? (
+          <NoRealJobs onShowDemo={() => setFilters({ ...DEFAULTS, demo: "true" })} />
+        ) : (
+          <NeedsMatches demo={demo} />
+        )
       ) : (
         <>
-          {query.data.is_stale && <StaleNotice />}
+          {query.data.is_stale && <StaleNotice demo={demo} />}
           <Card className="mb-6 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
-            <JobFilterFields values={filters} categories={facets.data?.categories ?? []} onChange={setFilters} />
+            <JobFilterFields values={filters} facets={facets.data} demo={demo} onChange={setFilters} />
             <Field label="Minimum score">
               {(field) => (
                 <Select {...field} value={filters.min_score} onChange={(event) => setFilters({ min_score: event.target.value })}>
@@ -72,7 +80,7 @@ export default function RecommendationsPage() {
                 </Select>
               )}
             </Field>
-            <Button variant="ghost" className="self-end" onClick={() => setFilters(DEFAULTS)}>
+            <Button variant="ghost" className="self-end" onClick={() => setFilters({ ...DEFAULTS, demo: filters.demo })}>
               Clear filters
             </Button>
           </Card>
@@ -86,7 +94,7 @@ export default function RecommendationsPage() {
               ))}
             </div>
           ) : (
-            <EmptyState icon={SearchX} title="No recommendation matches these filters" action={<Button onClick={() => setFilters(DEFAULTS)}>Clear filters</Button>}>
+            <EmptyState icon={SearchX} title="No recommendation matches these filters" action={<Button onClick={() => setFilters({ ...DEFAULTS, demo: filters.demo })}>Clear filters</Button>}>
               Try a lower minimum score or fewer filters.
             </EmptyState>
           )}

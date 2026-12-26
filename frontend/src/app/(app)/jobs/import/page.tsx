@@ -33,18 +33,14 @@ export default function ImportPage() {
           <ArrowLeft aria-hidden /> Find jobs
         </Link>
       </Button>
-      <PageHeader title="Add jobs" description="Jobs you add are visible to you only and take part in search and matching right away." />
+      <PageHeader title="Add jobs" description="For jobs that no connected job board has. They are visible to you only and take part in search and matching right away." />
       <Tabs defaultValue="csv" onValueChange={() => setResult(null)} className="max-w-3xl">
         <TabsList aria-label="Ways to add jobs">
           <TabsTrigger value="csv">CSV file</TabsTrigger>
-          <TabsTrigger value="board">Public job board</TabsTrigger>
           <TabsTrigger value="manual">Single job</TabsTrigger>
         </TabsList>
         <TabsContent value="csv" className="mt-4">
           <CsvImport onResult={setResult} />
-        </TabsContent>
-        <TabsContent value="board" className="mt-4">
-          <BoardImport onResult={setResult} />
         </TabsContent>
         <TabsContent value="manual" className="mt-4">
           <ManualJob />
@@ -88,53 +84,6 @@ function CsvImport({ onResult }: { onResult: (result: IngestResult | null) => vo
         }
       />
       <FileDrop label="Choose a CSV file or drop it here" hint="Up to 2,000 jobs" accept=".csv,text/csv" busy={upload.isPending} busyLabel="Importing and indexing…" onFile={(file) => upload.mutate(file as never)} />
-    </Card>
-  );
-}
-
-function BoardImport({ onResult }: { onResult: (result: IngestResult | null) => void }) {
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState("20");
-  const load = useImport(() => api<IngestResult>("/jobs/ingest/external", { method: "POST", json: { query, limit: Number(limit) } }), onResult);
-  return (
-    <Card>
-      <CardHeader
-        title="Import from Arbeitnow"
-        description={
-          <>
-            Real, current openings from the free{" "}
-            <a className="font-semibold text-primary hover:underline" href="https://www.arbeitnow.com" target="_blank" rel="noopener noreferrer">
-              Arbeitnow
-            </a>{" "}
-            job board, mostly in Germany and remote. Each job links to its original posting.
-          </>
-        }
-      />
-      <form
-        className="grid gap-4 sm:grid-cols-[1fr_8rem_auto]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          load.mutate(undefined as never);
-        }}
-      >
-        <Field label="Keywords" hint="All words must appear. Leave empty for any technical job.">
-          {(field) => <Input {...field} value={query} maxLength={100} placeholder="python" onChange={(event) => setQuery(event.target.value)} />}
-        </Field>
-        <Field label="At most">
-          {(field) => (
-            <Select {...field} value={limit} onChange={(event) => setLimit(event.target.value)}>
-              {["10", "20", "50"].map((value) => (
-                <option key={value} value={value}>
-                  {value} jobs
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Button type="submit" className="sm:mt-[26px]" loading={load.isPending}>
-          {load.isPending ? "Importing…" : "Import"}
-        </Button>
-      </form>
     </Card>
   );
 }

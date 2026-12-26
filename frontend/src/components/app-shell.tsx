@@ -1,18 +1,19 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { FileUser, LayoutDashboard, LogOut, Menu, Search, Settings, Sparkles, TrendingUp, X } from "lucide-react";
+import { Database, FileUser, LayoutDashboard, LogOut, Menu, Search, Settings, Sparkles, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { api, ApiError, errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
 import { ErrorState, Skeleton } from "./states";
+import { Button } from "./ui/button";
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -22,6 +23,10 @@ const LINKS = [
   { href: "/profile", label: "Resume & profile", icon: FileUser },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+const ADMIN_LINK = { href: "/sources", label: "Job sources", icon: Database };
+
+/** Listings can be read without an account. Some job boards make that a condition. */
+const isPublic = (pathname: string) => /^\/jobs(\/\d+)?$/.test(pathname);
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -31,11 +36,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Remembers where the menu was opened, so that navigating closes it.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const menuOpen = menuPath === pathname;
-  const signedOut = me.error instanceof ApiError && me.error.status === 401;
+  const signedOut = me.data === null;
+
+  const guest = signedOut && isPublic(pathname);
+  const links = guest ? LINKS.filter((link) => link.href === "/jobs") : me.data?.is_admin ? [...LINKS, ADMIN_LINK] : LINKS;
 
   useEffect(() => {
-    if (signedOut) router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-  }, [signedOut, router]);
+    if (signedOut && !guest) router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [signedOut, guest, router]);
 
   async function logOut() {
     try {
@@ -48,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }
 
-  if (me.isError && !signedOut) {
+  if (me.isError) {
     return (
       <main className="mx-auto max-w-xl px-4 py-20">
         <ErrorState error={me.error} onRetry={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />
@@ -64,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="sticky top-0 z-30 bg-navy text-white lg:h-dvh">
         <div className="flex h-full flex-col [background-image:radial-gradient(22rem_18rem_at_0%_100%,#5b38d866,transparent)]">
           <div className="flex items-center justify-between px-4 py-3 lg:px-6 lg:py-6">
-            <Link href="/dashboard">
+            <Link href={guest ? "/" : "/dashboard"}>
               <Logo />
             </Link>
             <button
@@ -80,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div id="navigation" className={cn("flex-1 flex-col px-3 pb-4 lg:flex", menuOpen ? "flex" : "hidden")}>
             <nav aria-label="Main" className="space-y-1">
-              {LINKS.map(({ href, label, icon: Icon }) => {
+              {links.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href || pathname.startsWith(`${href}/`);
                 return (
                   <Link
@@ -98,6 +106,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
+            {guest ? (
+              <div className="mt-4 space-y-2 border-t border-white/12 px-2 pt-4 lg:mt-auto">
+                <p className="pb-1 text-[13px] leading-relaxed text-white/70">See how well each job fits your resume.</p>
+                <Button asChild variant="light" className="w-full">
+                  <Link href="/register">Create account</Link>
+                </Button>
+                <Button asChild variant="ghost" className="w-full hover:bg-white/10">
+                  <Link href={`/login?next=${encodeURIComponent(pathname)}`}>Log in</Link>
+                </Button>
+              </div>
+            ) : (
             <div className="mt-4 flex items-center gap-3 border-t border-white/12 px-2 pt-4 lg:mt-auto">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{me.data?.name}</p>
@@ -107,11 +126,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <LogOut className="size-[18px]" aria-hidden />
               </button>
             </div>
+            )}
           </div>
         </div>
       </div>
       <main id="content" className="mx-auto w-full max-w-[1240px] px-4 py-7 sm:px-8 lg:py-10">
-        {me.data ? children : <Skeleton className="h-80" />}
+        {me.data || guest ? children : <Skeleton className="h-80" />}
       </main>
     </div>
   );

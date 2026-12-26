@@ -52,7 +52,7 @@ export default function LandingPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="ghost" className="text-white ring-1 ring-white/25 hover:bg-white/10">
-                <a href="#how">How it works</a>
+                <Link href="/jobs">Browse jobs</Link>
               </Button>
             </div>
           </div>

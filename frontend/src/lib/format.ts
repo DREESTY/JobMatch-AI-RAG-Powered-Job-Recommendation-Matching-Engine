@@ -1,4 +1,4 @@
-import type { Compatibility, EducationLevel, EmploymentType, ExperienceLevel, Job } from "./types";
+import type { Compatibility, EducationLevel, EmploymentType, ExperienceLevel, Job, RemoteStatus } from "./types";
 
 export const LEVEL_LABELS: Record<ExperienceLevel, string> = {
   intern: "Internship",
@@ -14,6 +14,12 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   contract: "Contract",
   internship: "Internship",
   temporary: "Temporary",
+};
+
+export const REMOTE_LABELS: Record<RemoteStatus, string> = {
+  remote: "Remote",
+  hybrid: "Hybrid",
+  onsite: "On site",
 };
 
 export const EDUCATION_LABELS: Record<EducationLevel, string> = {
@@ -37,6 +43,27 @@ export function yearsLabel(job: Pick<Job, "min_years" | "max_years">): string | 
   return `${job.min_years}–${job.max_years} years`;
 }
 
+/** The pay exactly as the source states it, or null. */
+export function salaryLabel(job: Pick<Job, "salary_min" | "salary_max" | "salary_currency" | "salary_period" | "salary_text">): string | null {
+  const { salary_min: min, salary_max: max, salary_currency: currency, salary_period: period } = job;
+  if (!currency || (min === null && max === null)) return job.salary_text;
+  const number = (value: number) => value.toLocaleString("en", { maximumFractionDigits: 2 });
+  const range =
+    min !== null && max !== null && min !== max ? `${number(min)}–${number(max)}` : min !== null && max === null ? `from ${number(min)}` : min === null ? `up to ${number(max!)}` : number(min);
+  return `${currency} ${range}${period ? ` per ${period}` : ""}`;
+}
+
+/** Says what the date is. Without a date from the source, it is the day of discovery. */
+export function postedLabel(job: Pick<Job, "source_published_at" | "source_date_is_update" | "first_seen_at">, now = Date.now()): string {
+  if (!job.source_published_at) return `Date not stated, found ${timeAgo(job.first_seen_at, now)}`;
+  return `${job.source_date_is_update ? "Updated" : "Posted"} ${timeAgo(job.source_published_at, now)}`;
+}
+
+/** Only web addresses are ever used as a link, whatever the API returns. */
+export function externalUrl(url: string | null): string | undefined {
+  return url && /^https?:\/\//i.test(url) ? url : undefined;
+}
+
 export function dateLabel(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     day: "numeric",
@@ -51,6 +78,8 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 14) return `${plural(days, "day")} ago`;
   return dateLabel(iso);
 }
 

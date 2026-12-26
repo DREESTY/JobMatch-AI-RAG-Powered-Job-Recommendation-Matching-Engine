@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, CircleCheck, CircleDashed, PartyPopper } from "lucide-react";
 import Link from "next/link";
 
+import { CatalogueSwitch, DemoNotice } from "@/components/catalogue";
 import { NeedsMatches, NeedsProfile } from "@/components/match-status";
 import { Meter } from "@/components/meter";
 import { PageHeader } from "@/components/page-header";
@@ -16,15 +17,16 @@ import { plural } from "@/lib/format";
 import type { Dashboard, SkillGap, SkillGapReport } from "@/lib/types";
 import { useUrlState } from "@/lib/use-url-state";
 
-const DEFAULTS = { category: "" };
+const DEFAULTS = { category: "", demo: "" };
 
 export default function SkillGapsPage() {
   const [state, setState] = useUrlState(DEFAULTS);
+  const demo = state.demo === "true";
   const report = useQuery({
-    queryKey: ["skill-gaps", state.category],
+    queryKey: ["skill-gaps", state],
     queryFn: () => api<SkillGapReport>("/analysis/skill-gaps", { query: state }),
   });
-  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: () => api<Dashboard>("/analysis/dashboard") });
+  const dashboard = useQuery({ queryKey: ["dashboard", demo], queryFn: () => api<Dashboard>("/analysis/dashboard", { query: { demo } }) });
   const categories = dashboard.data?.by_category.map((item) => item.category) ?? [];
   const needsProfile = report.error instanceof ApiError && report.error.code === "profile_required";
 
@@ -45,6 +47,10 @@ export default function SkillGapsPage() {
           )
         }
       />
+      <div className="mb-5">
+        <CatalogueSwitch demo={demo} onChange={(value) => setState({ category: "", demo: value ? "true" : "" })} />
+      </div>
+      {demo && <DemoNotice />}
       {report.isPending ? (
         <div role="status" aria-label="Loading" className="space-y-5">
           <Skeleton className="h-56" />
@@ -55,7 +61,7 @@ export default function SkillGapsPage() {
       ) : report.isError ? (
         <ErrorState error={report.error} onRetry={() => report.refetch()} />
       ) : !report.data.jobs_analysed && !state.category ? (
-        <NeedsMatches />
+        <NeedsMatches demo={demo} />
       ) : (
         <Report data={report.data} />
       )}

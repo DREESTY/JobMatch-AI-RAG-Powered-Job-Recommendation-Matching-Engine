@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { CatalogueSwitch, DemoNotice, NoRealJobs } from "@/components/catalogue";
 import { BarChart } from "@/components/charts/bar-chart";
 import { GenerateButton, NeedsMatches, NeedsProfile, StaleNotice } from "@/components/match-status";
 import { PageHeader } from "@/components/page-header";
@@ -13,12 +14,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { plural, timeAgo } from "@/lib/format";
-import { useMe } from "@/lib/queries";
-import type { Dashboard } from "@/lib/types";
+import { useFacets, useMe } from "@/lib/queries";
+import type { CatalogueStatistics, Dashboard, NamedCount } from "@/lib/types";
+import { useUrlState } from "@/lib/use-url-state";
+
+const DEFAULTS = { demo: "" };
 
 export default function DashboardPage() {
   const me = useMe();
-  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: () => api<Dashboard>("/analysis/dashboard") });
+  const [state, setState] = useUrlState(DEFAULTS);
+  const demo = state.demo === "true";
+  const dashboard = useQuery({ queryKey: ["dashboard", demo], queryFn: () => api<Dashboard>("/analysis/dashboard", { query: { demo } }) });
   const data = dashboard.data;
   return (
     <>
@@ -26,8 +32,12 @@ export default function DashboardPage() {
       <PageHeader
         title={`Hello, ${me.data?.name.split(" ")[0] ?? ""}`}
         description={data?.generated_at ? `Matches calculated ${timeAgo(data.generated_at)}.` : "Your matches at a glance."}
-        action={data?.recommended_jobs && !data.is_stale ? <GenerateButton /> : undefined}
+        action={data?.recommended_jobs && !data.is_stale ? <GenerateButton demo={demo} /> : undefined}
       />
+      <div className="mb-5">
+        <CatalogueSwitch demo={demo} onChange={(value) => setState({ demo: value ? "true" : "" })} />
+      </div>
+      {demo && <DemoNotice />}
       {dashboard.isPending ? (
         <div role="status" aria-label="Loading" className="space-y-5">
           <Skeleton className="h-32" />
@@ -36,26 +46,30 @@ export default function DashboardPage() {
       ) : dashboard.isError ? (
         <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} />
       ) : (
-        <DashboardContent data={dashboard.data} />
+        <DashboardContent data={dashboard.data} demo={demo} onShowDemo={() => setState({ demo: "true" })} />
       )}
     </>
   );
 }
 
-function DashboardContent({ data }: { data: Dashboard }) {
+function DashboardContent({ data, demo, onShowDemo }: { data: Dashboard; demo: boolean; onShowDemo: () => void }) {
+  const facets = useFacets(demo);
+  const noJobs = !demo && facets.data?.categories.length === 0;
   const hasMatches = data.recommended_jobs > 0;
   return (
     <div className="space-y-5">
-      {data.is_stale && hasMatches && <StaleNotice />}
-      <Stats data={data} />
+      {data.is_stale && hasMatches && <StaleNotice demo={demo} />}
+      <Stats data={data} demo={demo} />
       {!data.has_profile ? (
         <NeedsProfile />
+      ) : noJobs && !hasMatches ? (
+        <NoRealJobs onShowDemo={onShowDemo} />
       ) : !hasMatches ? (
-        <NeedsMatches />
+        <NeedsMatches demo={demo} />
       ) : (
         <>
           <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
-            <TopMatches data={data} />
+            <TopMatches data={data} demo={demo} />
             <Card>
               <CardHeader title="Match scores" description="Recommended jobs by score range" />
               <BarChart
@@ -85,7 +99,7 @@ function DashboardContent({ data }: { data: Dashboard }) {
                 description="Requested, but not in your profile"
                 action={
                   <Button asChild variant="ghost" size="sm" className="-mr-2">
-                    <Link href="/skill-gaps">
+                    <Link href={demo ? "/skill-gaps?demo=true" : "/skill-gaps"}>
                       Analyse <ArrowRight aria-hidden />
                     </Link>
                   </Button>
@@ -100,18 +114,46 @@ function DashboardContent({ data }: { data: Dashboard }) {
           </div>
         </>
       )}
+      {!demo && data.catalogue.active_jobs > 0 && <Discovery data={data.catalogue} />}
     </div>
   );
 }
 
-function Stats({ data }: { data: Dashboard }) {
+function Discovery({ data }: { data: CatalogueStatistics }) {
+  const bars = (items: NamedCount[]) => items.slice(0, 8).map((item) => ({ label: item.name, value: item.count }));
+  return (
+    <section aria-labelledby="discovery">
+      <h2 id="discovery" className="mt-9 mb-4 text-lg font-bold">
+        Real jobs that are open now
+      </h2>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="By source" description={`${plural(data.new_last_7_days, "job")} discovered in the last 7 days`} />
+          <BarChart unit="jobs" caption="Open jobs by source" data={bars(data.by_source)} />
+        </Card>
+        <Card>
+          <CardHeader title="By category" description="The largest categories" />
+          <BarChart unit="jobs" caption="Open jobs by category" data={bars(data.by_category)} />
+        </Card>
+        <Card>
+          <CardHeader title="By location" description={`${plural(data.remote_jobs, "job")} can be done remotely`} />
+          <BarChart unit="jobs" caption="Open jobs by country" data={bars(data.by_country)} />
+        </Card>
+      </div>
+    </section>
+  );
+}
+
+function Stats({ data, demo }: { data: Dashboard; demo: boolean }) {
   const stats = [
-    {
-      label: "Jobs in the catalogue",
-      value: data.total_jobs.toLocaleString("en"),
-      note: data.synthetic_jobs ? `${data.synthetic_jobs} are synthetic demo listings` : "Imported jobs",
-    },
-    { label: "Recommended for you", value: data.recommended_jobs.toLocaleString("en"), note: "Above the minimum score" },
+    demo
+      ? { label: "Demo jobs", value: data.catalogue.demo_jobs.toLocaleString("en"), note: "Made up, not vacancies" }
+      : {
+          label: "Real jobs open now",
+          value: data.catalogue.active_jobs.toLocaleString("en"),
+          note: `${data.catalogue.new_last_24_hours.toLocaleString("en")} discovered in the last 24 hours`,
+        },
+    { label: "Jobs that match you", value: data.recommended_jobs.toLocaleString("en"), note: "Above the minimum score" },
     { label: "Average match score", value: data.average_score?.toFixed(1) ?? "–", note: "Across your recommendations" },
   ];
   return (
@@ -127,14 +169,14 @@ function Stats({ data }: { data: Dashboard }) {
   );
 }
 
-function TopMatches({ data }: { data: Dashboard }) {
+function TopMatches({ data, demo }: { data: Dashboard; demo: boolean }) {
   return (
     <Card>
       <CardHeader
         title="Your best recent matches"
         action={
           <Button asChild variant="ghost" size="sm" className="-mr-2">
-            <Link href="/recommendations">
+            <Link href={demo ? "/recommendations?demo=true" : "/recommendations"}>
               All {plural(data.recommended_jobs, "match", "matches")} <ArrowRight aria-hidden />
             </Link>
           </Button>
@@ -148,7 +190,7 @@ function TopMatches({ data }: { data: Dashboard }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{item.job.title}</span>
                 <span className="block truncate text-[13px] text-muted-foreground">
-                  {item.job.company}, {item.job.location}
+                  {[item.job.company, item.job.location].filter(Boolean).join(", ")}
                 </span>
               </span>
               {item.skill_match_percent !== null && (

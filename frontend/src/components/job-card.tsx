@@ -1,22 +1,68 @@
-import { ArrowRight, Building2, Check, MapPin, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Banknote, Building2, Check, ExternalLink, MapPin, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { COMPATIBILITY_LABELS, EMPLOYMENT_LABELS, LEVEL_LABELS } from "@/lib/format";
+import { COMPATIBILITY_LABELS, EMPLOYMENT_LABELS, externalUrl, LEVEL_LABELS, postedLabel, REMOTE_LABELS, salaryLabel, timeAgo } from "@/lib/format";
 import type { Job, Recommendation } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { Meter } from "./meter";
 import { ScoreRing } from "./score-ring";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
-export function SourceBadge({ job }: { job: Pick<Job, "is_synthetic" | "source"> }) {
-  return job.is_synthetic ? (
-    <Badge tone="warning" title="Generated for demonstration. This is not a real vacancy.">
-      Demo listing
+export function SourceBadge({ job }: { job: Pick<Job, "is_demo" | "external_job_id" | "source_name"> }) {
+  if (job.is_demo) {
+    return (
+      <Badge tone="warning" title="Generated for demonstration. This is not a real vacancy.">
+        DEMO
+      </Badge>
+    );
+  }
+  return job.external_job_id ? (
+    <Badge tone="success" title={`Supplied by ${job.source_name}`}>
+      <BadgeCheck aria-hidden /> Real job
     </Badge>
   ) : (
-    <Badge tone="outline">{job.source}</Badge>
+    <Badge tone="outline">{job.source_name}</Badge>
+  );
+}
+
+/** Names the source and links to its listing, as the providers require. */
+export function SourceLink({ job, className }: { job: Pick<Job, "source_name" | "source_url">; className?: string }) {
+  const url = externalUrl(job.source_url);
+  if (!url) return <>{job.source_name}</>;
+  return (
+    <a href={url} target="_blank" rel="noopener" className={cn("font-semibold text-foreground underline-offset-2 hover:text-primary hover:underline", className)}>
+      {job.source_name}
+      <span className="sr-only"> (opens the original listing)</span>
+    </a>
+  );
+}
+
+export function ApplyButton({ job, ...props }: { job: Job } & Omit<React.ComponentProps<typeof Button>, "asChild" | "children">) {
+  const url = externalUrl(job.original_application_url);
+  if (!url || job.is_demo || !job.is_active) return null;
+  return (
+    <Button asChild {...props}>
+      {/* The referrer is kept, so that the job board sees where visitors come from. */}
+      <a href={url} target="_blank" rel="noopener" aria-label={`Apply for ${job.title} at ${job.company} on ${job.source_name}`}>
+        Apply <ExternalLink aria-hidden />
+      </a>
+    </Button>
+  );
+}
+
+export function JobBadges({ job }: { job: Job }) {
+  const level = job.experience_level && LEVEL_LABELS[job.experience_level];
+  const type = job.employment_type && EMPLOYMENT_LABELS[job.employment_type];
+  return (
+    <>
+      <SourceBadge job={job} />
+      {job.remote_status && <Badge tone="primary">{REMOTE_LABELS[job.remote_status]}</Badge>}
+      {level && <Badge>{level}</Badge>}
+      {type && type !== level && <Badge>{type}</Badge>}
+    </>
   );
 }
 
@@ -27,11 +73,12 @@ interface JobCardProps {
 }
 
 export function JobCard({ job, score, children }: JobCardProps) {
+  const salary = salaryLabel(job);
   return (
     <article className="group flex h-full flex-col rounded-2xl border bg-card p-5 shadow-card transition-shadow hover:shadow-lift">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[17px] leading-snug font-bold">
+          <h3 className="text-[17px] leading-snug font-bold break-words">
             <Link href={`/jobs/${job.id}`} className="hover:text-primary">
               {job.title}
             </Link>
@@ -42,22 +89,35 @@ export function JobCard({ job, score, children }: JobCardProps) {
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{job.location}</span>
+            <span className="truncate">{job.location ?? "Location not stated"}</span>
           </p>
+          {salary && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Banknote className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{salary}</span>
+            </p>
+          )}
         </div>
         {typeof score === "number" && <ScoreRing score={score} />}
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
-        <Badge>{LEVEL_LABELS[job.experience_level]}</Badge>
-        {job.employment_type !== "internship" && <Badge>{EMPLOYMENT_LABELS[job.employment_type]}</Badge>}
-        <SourceBadge job={job} />
+        <JobBadges job={job} />
       </div>
       <div className="mt-4 flex-1">{children}</div>
-      <Button asChild variant="outline" size="sm" className="mt-5 w-full group-hover:border-primary/40 group-hover:text-primary">
-        <Link href={`/jobs/${job.id}`} aria-label={`View details of ${job.title} at ${job.company}`}>
-          View details <ArrowRight aria-hidden />
-        </Link>
-      </Button>
+      {!job.is_demo && (
+        <p className="mt-4 border-t pt-3 text-[13px] text-muted-foreground">
+          <SourceLink job={job} /> · {postedLabel(job)}
+          {job.last_verified_at && <span className="block">Verified {timeAgo(job.last_verified_at)}</span>}
+        </p>
+      )}
+      <div className="mt-4 flex gap-2">
+        <Button asChild variant="outline" size="sm" className="flex-1 group-hover:border-primary/40 group-hover:text-primary">
+          <Link href={`/jobs/${job.id}`} aria-label={`View details of ${job.title} at ${job.company}`}>
+            View details <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+        <ApplyButton job={job} size="sm" />
+      </div>
     </article>
   );
 }

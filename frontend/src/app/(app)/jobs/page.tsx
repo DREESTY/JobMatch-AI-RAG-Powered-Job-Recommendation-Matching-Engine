@@ -1,11 +1,13 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Search, SearchX, SlidersHorizontal } from "lucide-react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Plus, RadioTower, Search, SearchX, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
 
-import { JobFilterFields } from "@/components/filters";
+import { CatalogueSwitch, DemoNotice, NoRealJobs, SourcesLine } from "@/components/catalogue";
+import { JobFilterFields, NO_FILTERS } from "@/components/filters";
 import { JobCard } from "@/components/job-card";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
@@ -14,29 +16,26 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/field";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { EMPLOYMENT_LABELS, LEVEL_LABELS, plural, yearsLabel } from "@/lib/format";
-import { useFacets } from "@/lib/queries";
-import type { Job, Page, SearchHit, SearchInterpretation, SearchResponse } from "@/lib/types";
+import { useFacets, useInvalidateMatches, useMe } from "@/lib/queries";
+import type { Job, LiveSearchResult, Page, SearchHit, SearchInterpretation, SearchResponse } from "@/lib/types";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 
 const DEFAULTS = {
+  ...NO_FILTERS,
   q: "",
-  title: "",
-  company: "",
-  location: "",
-  category: "",
-  experience_level: "",
-  employment_type: "",
-  remote_only: "",
+  demo: "",
   sort: "",
   page: "1",
 };
 const EXAMPLES = [
-  "Entry-level Python developer jobs",
-  "Data analyst internships requiring SQL and Python",
-  "AI/ML roles for candidates with NLP experience",
+  "Python Developer Intern in India",
+  "Data Analyst Intern in Bangalore",
+  "Machine Learning Engineer remote",
+  "Entry-level Software Engineer",
+  "AI Engineer in Europe",
 ];
 const PAGE_SIZE = 12;
 
@@ -45,10 +44,10 @@ interface Results extends Page<Partial<SearchHit> & { job: Job }> {
 }
 
 async function loadJobs(state: typeof DEFAULTS, signal: AbortSignal): Promise<Results> {
-  const { q, sort, page, remote_only, experience_level, employment_type, ...text } = state;
+  const { q, sort, page, demo, remote_only, experience_level, employment_type, posted_within_days, ...text } = state;
   if (q.trim().length < 2) {
     const result = await api<Page<Job>>("/jobs", {
-      query: { ...text, experience_level, employment_type, remote_only, sort: sort === "relevance" ? "" : sort, page, page_size: PAGE_SIZE },
+      query: { ...text, experience_level, employment_type, posted_within_days, remote_only, demo, sort: sort === "relevance" ? "" : sort, page, page_size: PAGE_SIZE },
       signal,
     });
     return { ...result, items: result.items.map((job) => ({ job })) };
@@ -65,7 +64,9 @@ async function loadJobs(state: typeof DEFAULTS, signal: AbortSignal): Promise<Re
         ...text,
         experience_level: experience_level || null,
         employment_type: employment_type || null,
+        posted_within_days: Number(posted_within_days) || null,
         remote_only: remote_only === "true",
+        demo: demo === "true",
       },
     },
   });
@@ -73,8 +74,10 @@ async function loadJobs(state: typeof DEFAULTS, signal: AbortSignal): Promise<Re
 
 export default function JobsPage() {
   const [state, setState] = useUrlState(DEFAULTS);
-  const facets = useFacets();
-  const activeFilters = (["title", "company", "location", "category", "experience_level", "employment_type", "remote_only"] as const).filter((key) => state[key]).length;
+  const demo = state.demo === "true";
+  const me = useMe();
+  const facets = useFacets(demo);
+  const activeFilters = Object.keys(NO_FILTERS).filter((key) => state[key as keyof typeof NO_FILTERS]).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
   const results = useQuery({
     queryKey: ["jobs", state],
@@ -89,25 +92,32 @@ export default function JobsPage() {
         title="Find jobs"
         description="Describe the job you want in your own words."
         action={
-          <Button asChild variant="outline">
-            <Link href="/jobs/import">
-              <Plus aria-hidden /> Add jobs
-            </Link>
-          </Button>
+          me.data && (
+            <Button asChild variant="outline">
+              <Link href="/jobs/import">
+                <Plus aria-hidden /> Add jobs
+              </Link>
+            </Button>
+          )
         }
       />
+      {demo && <DemoNotice />}
       {/* The key resets the field when the query changes through an example or "back". */}
       <SearchBox key={state.q} query={state.q} busy={results.isFetching} onSearch={(q) => setState({ q, sort: "" })} />
+      {!demo && <SourcesLine />}
 
       <div className="mt-5 mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" size="sm" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-          <SlidersHorizontal aria-hidden /> Filters {activeFilters > 0 && `(${activeFilters})`}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontal aria-hidden /> Filters {activeFilters > 0 && `(${activeFilters})`}
+          </Button>
+          <CatalogueSwitch demo={demo} onChange={(value) => setState({ ...NO_FILTERS, demo: value ? "true" : "" })} />
+        </div>
         <label className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
           Sort by
           <Select className="h-8 w-auto text-foreground" value={state.sort || (state.q ? "relevance" : "newest")} onChange={(event) => setState({ sort: event.target.value })}>
             {state.q && <option value="relevance">Relevance</option>}
-            <option value="newest">Newest</option>
+            <option value="newest">{demo ? "Newest" : "Date posted"}</option>
             <option value="title">Title</option>
             <option value="company">Company</option>
           </Select>
@@ -115,12 +125,8 @@ export default function JobsPage() {
       </div>
       {showFilters && (
         <Card className="mb-6 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
-          <JobFilterFields values={state} categories={facets.data?.categories ?? []} onChange={setState} />
-          <label className="flex h-10 items-center gap-2.5 self-end text-sm font-semibold">
-            <input type="checkbox" className="size-4 accent-primary" checked={state.remote_only === "true"} onChange={(event) => setState({ remote_only: event.target.checked ? "true" : "" })} />
-            Remote only
-          </label>
-          <Button variant="ghost" className="self-end" onClick={() => setState({ ...DEFAULTS, q: state.q })}>
+          <JobFilterFields values={state} facets={facets.data} demo={demo} onChange={setState} />
+          <Button variant="ghost" className="self-end" onClick={() => setState(NO_FILTERS)}>
             Clear filters
           </Button>
         </Card>
@@ -133,9 +139,12 @@ export default function JobsPage() {
       ) : (
         <>
           {results.data.interpretation && <Interpretation value={results.data.interpretation} />}
-          <p className="mb-4 text-sm font-semibold text-muted-foreground" aria-live="polite">
-            {plural(results.data.total, "job")}
-          </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">
+              {plural(results.data.total, demo ? "demo job" : "job")}
+            </p>
+            {!demo && me.data && state.q.trim().length >= 2 && <LiveSearch query={state.q} />}
+          </div>
           {results.data.items.length ? (
             <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3", results.isPlaceholderData && "opacity-60")}>
               {results.data.items.map((item) => (
@@ -144,9 +153,11 @@ export default function JobsPage() {
                 </JobCard>
               ))}
             </div>
+          ) : !demo && facets.data && !facets.data.categories.length ? (
+            <NoRealJobs onShowDemo={() => setState({ ...NO_FILTERS, demo: "true" })} />
           ) : (
-            <EmptyState icon={SearchX} title="No jobs found" action={<Button onClick={() => setState(DEFAULTS)}>Show all jobs</Button>}>
-              Try other words or remove a filter. You can also add your own jobs.
+            <EmptyState icon={SearchX} title="No jobs found" action={<Button onClick={() => setState({ ...DEFAULTS, demo: state.demo })}>Show all jobs</Button>}>
+              Try other words or remove a filter.
             </EmptyState>
           )}
           <Pagination page={results.data.page} pageSize={results.data.page_size} total={results.data.total} onChange={(page) => setState({ page: String(page) })} />
@@ -192,6 +203,27 @@ function SearchBox({ query, busy, onSearch }: { query: string; busy: boolean; on
   );
 }
 
+/** Asks the job boards themselves, for listings that are not stored here yet. */
+function LiveSearch({ query }: { query: string }) {
+  const invalidate = useInvalidateMatches();
+  const search = useMutation({
+    mutationFn: () => api<LiveSearchResult>("/jobs/search/live", { method: "POST", json: { query: query.slice(0, 200) } }),
+    onSuccess: async (result) => {
+      if (result.new) await invalidate();
+      const names = result.sources.map((source) => source.name).join(", ");
+      if (result.new) toast.success(`${plural(result.new, "new job")} found on ${names}`);
+      else if (result.sources.some((source) => ["searched", "recently_searched"].includes(source.status))) toast.info(`No new jobs on ${names} for this search`);
+      else toast.error("The job boards cannot be searched right now. Please try again later.");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Button variant="outline" size="sm" loading={search.isPending} onClick={() => search.mutate()} title="Sends only your search words to the job boards">
+      {!search.isPending && <RadioTower aria-hidden />} {search.isPending ? "Searching job boards…" : "Search job boards now"}
+    </Button>
+  );
+}
+
 function Interpretation({ value }: { value: SearchInterpretation }) {
   const parts = [
     ...value.skills,
@@ -209,7 +241,7 @@ function Interpretation({ value }: { value: SearchInterpretation }) {
           {part}
         </Badge>
       ))}
-      {value.relaxed && <span className="text-warning">No job meets all of this, so level, type and location were ignored.</span>}
+      {value.relaxation && <span className="text-warning">{value.relaxation}</span>}
     </div>
   );
 }

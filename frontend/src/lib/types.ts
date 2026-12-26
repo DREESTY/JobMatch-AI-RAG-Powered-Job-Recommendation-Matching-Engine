@@ -10,6 +10,7 @@ export const EMPLOYMENT_TYPES = [
 ] as const;
 export const EDUCATION_LEVELS = ["none", "diploma", "bachelor", "master", "phd"] as const;
 
+export type RemoteStatus = "remote" | "hybrid" | "onsite";
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
@@ -18,6 +19,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  is_admin: boolean;
   created_at: string;
 }
 
@@ -76,23 +78,52 @@ export interface Job {
   id: number;
   title: string;
   company: string;
-  location: string;
-  is_remote: boolean;
+  /** Null values are not stated by the source. */
+  location: string | null;
+  countries: string[];
+  remote_status: RemoteStatus | null;
   category: string;
-  experience_level: ExperienceLevel;
-  employment_type: EmploymentType;
+  experience_level: ExperienceLevel | null;
+  employment_type: EmploymentType | null;
   min_years: number | null;
   max_years: number | null;
   required_skills: string[];
   preferred_skills: string[];
-  source: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period: string | null;
+  salary_text: string | null;
+  source_name: string;
+  external_job_id: string | null;
   source_url: string | null;
-  is_synthetic: boolean;
-  created_at: string;
+  original_application_url: string | null;
+  source_published_at: string | null;
+  /** The source only says when the listing was last changed. */
+  source_date_is_update: boolean;
+  first_seen_at: string;
+  last_seen_at: string;
+  last_verified_at: string | null;
+  expires_at: string | null;
+  is_active: boolean;
+  is_demo: boolean;
+}
+
+export interface JobListing {
+  source_name: string;
+  source_url: string;
+  application_url: string;
+  published_at: string | null;
+  date_is_update: boolean;
+  last_verified_at: string;
+  is_active: boolean;
 }
 
 export interface JobDetail extends Job {
   description: string;
+  description_is_excerpt: boolean;
+  inactive_reason: "expired" | "closed" | "stale" | null;
+  sources: JobListing[];
   education_level: EducationLevel;
   education_requirement: string;
   is_owner: boolean;
@@ -108,6 +139,85 @@ export interface Page<T> {
 export interface JobFacets {
   categories: string[];
   locations: string[];
+  countries: string[];
+  sources: string[];
+}
+
+export type ProviderStatus = "operational" | "awaiting_configuration" | "not_synchronised" | "failing" | "disabled";
+
+export interface JobSourceInfo {
+  key: string;
+  name: string;
+  homepage: string;
+  coverage: string;
+  status: ProviderStatus;
+  supports_live_search: boolean;
+  active_jobs: number;
+  last_success_at: string | null;
+}
+
+export interface SyncStatus {
+  running: boolean;
+  last_success_at: string | null;
+  active_jobs: number;
+  sources: JobSourceInfo[];
+}
+
+export interface NamedCount {
+  name: string;
+  count: number;
+}
+
+export interface CatalogueStatistics {
+  active_jobs: number;
+  new_last_24_hours: number;
+  new_last_7_days: number;
+  remote_jobs: number;
+  demo_jobs: number;
+  by_category: NamedCount[];
+  by_country: NamedCount[];
+  by_source: NamedCount[];
+}
+
+export interface LiveSearchResult {
+  sources: { name: string; status: "searched" | "recently_searched" | "failed" | "unavailable"; found: number; new: number }[];
+  found: number;
+  new: number;
+}
+
+export interface SyncRun {
+  id: number;
+  provider: string;
+  trigger: string;
+  query: string | null;
+  status: "running" | "success" | "partial" | "failed";
+  started_at: string;
+  finished_at: string | null;
+  requests: number;
+  fetched: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  duplicates: number;
+  invalid: number;
+  deactivated: number;
+  error_kind: string | null;
+  error: string | null;
+}
+
+export interface ProviderAdmin extends JobSourceInfo {
+  enabled: boolean;
+  configured: boolean;
+  missing_settings: string[];
+  documentation: string;
+  terms: string;
+  sync_interval_hours: number;
+  running: boolean;
+  overdue: boolean;
+  next_sync_at: string | null;
+  consecutive_failures: number;
+  inactive_jobs: number;
+  last_run: SyncRun | null;
 }
 
 export interface SearchInterpretation {
@@ -116,7 +226,8 @@ export interface SearchInterpretation {
   employment_type: EmploymentType | null;
   location: string | null;
   remote: boolean;
-  relaxed: boolean;
+  /** Explains which inferred conditions were dropped, if any. */
+  relaxation: string | null;
 }
 
 export interface SearchHit {
@@ -235,8 +346,7 @@ export interface SkillGapReport {
 }
 
 export interface Dashboard {
-  total_jobs: number;
-  synthetic_jobs: number;
+  catalogue: CatalogueStatistics;
   recommended_jobs: number;
   average_score: number | null;
   has_profile: boolean;
