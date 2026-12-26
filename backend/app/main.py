@@ -5,12 +5,13 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, auth, health, jobs, recommendations, resume
+from app.api.routes import admin, analysis, auth, health, jobs, recommendations, resume
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.database.migrations import upgrade_database
 from app.database.session import new_session
+from app.rag.indexer import index_updates
 from app.rag.retriever import get_retriever
 from app.services.job_service import seed_demo_jobs
 
@@ -26,8 +27,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     with new_session() as db:
         if settings.seed_demo_jobs:
             seed_demo_jobs(db, retriever)
-        logger.info("Ready: %d jobs indexed with %s", retriever.sync(db), retriever.embeddings.name)
-    yield
+    logger.info("Ready with %s", retriever.embeddings.name)
+    with index_updates(retriever, new_session):
+        yield
 
 
 def create_app() -> FastAPI:
@@ -60,6 +62,7 @@ def create_app() -> FastAPI:
         jobs.router,
         recommendations.router,
         analysis.router,
+        admin.router,
     ):
         api.include_router(router)
     app.include_router(api)
