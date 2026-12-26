@@ -11,9 +11,13 @@ router = APIRouter(prefix="/analysis", tags=["Analysis"])
 
 @router.get("/dashboard")
 def get_dashboard(
-    user: CurrentUser, db: DbDep, retriever: RetrieverDep, settings: SettingsDep
+    user: CurrentUser,
+    db: DbDep,
+    retriever: RetrieverDep,
+    settings: SettingsDep,
+    demo: bool = False,
 ) -> DashboardResponse:
-    return analysis_service.dashboard(db, user, retriever, settings)
+    return analysis_service.dashboard(db, user, retriever, settings, demo=demo)
 
 
 @router.get("/skill-gaps")
@@ -23,9 +27,10 @@ def get_skill_gaps(
     retriever: RetrieverDep,
     settings: SettingsDep,
     category: Annotated[str, Query(max_length=60)] = "",
+    demo: bool = False,
 ) -> SkillGapResponse:
     """Compare your skills with those demanded by your recommended jobs."""
-    return analysis_service.skill_gaps(db, user, retriever, settings, category)
+    return analysis_service.skill_gaps(db, user, retriever, settings, category, demo=demo)
 
 
 @router.post("/match")

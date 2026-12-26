@@ -20,10 +20,17 @@ class RecommendationQuery(JobFilters):
 
 @router.post("/generate")
 def generate_recommendations(
-    user: CurrentUser, db: DbDep, retriever: RetrieverDep, settings: SettingsDep
+    user: CurrentUser,
+    db: DbDep,
+    retriever: RetrieverDep,
+    settings: SettingsDep,
+    demo: bool = False,
 ) -> GenerateResponse:
-    """Run retrieval and ranking for your profile and replace the stored results."""
-    return matching_service.generate(db, user, retriever, settings)
+    """Run retrieval and ranking for your profile and replace the stored results.
+
+    Uses open, real jobs. With `demo`, it uses the synthetic demo jobs instead.
+    """
+    return matching_service.generate(db, user, retriever, settings, demo=demo)
 
 
 @router.get("")
@@ -37,7 +44,7 @@ def list_recommendations(
     rows, total = recommendation_repository.list_page(
         db, user.id, query, query.min_score, query.page, query.page_size
     )
-    latest = recommendation_repository.latest(db, user.id)
+    latest = recommendation_repository.latest(db, user.id, demo=query.demo)
     return RecommendationPage(
         items=[matching_service.to_item(row) for row in rows],
         total=total,

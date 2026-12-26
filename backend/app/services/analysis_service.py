@@ -8,7 +8,6 @@ from app.core.config import Settings
 from app.models import Job, Recommendation, User
 from app.rag.ranking import CandidateFeatures, score_match
 from app.rag.retriever import JobRetriever
-from app.repositories import jobs as job_repository
 from app.repositories import recommendations as recommendation_repository
 from app.repositories import users
 from app.schemas.jobs import JobSummary
@@ -23,7 +22,7 @@ from app.schemas.matching import (
     SkillGap,
     SkillGapResponse,
 )
-from app.services import matching_service
+from app.services import catalogue_service, matching_service
 from app.services.matching_service import CandidateContext
 from app.services.profile_service import is_matchable
 from app.utils.skills import category_of, expand_skills, related_skills
@@ -32,12 +31,18 @@ _MAX_GAPS = 15
 
 
 def skill_gaps(
-    db: Session, user: User, retriever: JobRetriever, settings: Settings, category: str = ""
+    db: Session,
+    user: User,
+    retriever: JobRetriever,
+    settings: Settings,
+    category: str = "",
+    *,
+    demo: bool = False,
 ) -> SkillGapResponse:
     """Compare the profile with the demands of the recommended jobs."""
     context = matching_service.require_context(db, user, retriever, settings)
-    retriever.sync(db)
-    jobs = [r.job for r in recommendation_repository.list_all(db, user.id, category)]
+    retriever.sync(db, wait=False)
+    jobs = [r.job for r in recommendation_repository.list_all(db, user.id, category, demo=demo)]
 
     required_by: dict[str, list[Job]] = defaultdict(list)
     preferred_by: dict[str, list[Job]] = defaultdict(list)
@@ -189,13 +194,12 @@ def _profile_suggestions(context: CandidateContext, possessed: list[PossessedSki
 
 
 def dashboard(
-    db: Session, user: User, retriever: JobRetriever, settings: Settings
+    db: Session, user: User, retriever: JobRetriever, settings: Settings, *, demo: bool = False
 ) -> DashboardResponse:
-    recommendations = recommendation_repository.list_all(db, user.id)
+    recommendations = recommendation_repository.list_all(db, user.id, demo=demo)
     matches = [MatchResult.model_validate(r.match) for r in recommendations]
     profile = users.get_profile(db, user.id)
     has_profile = profile is not None and is_matchable(profile)
-    total_jobs, synthetic_jobs = job_repository.count_visible(db, user.id)
     latest = recommendations[0] if recommendations else None
 
     matched: Counter[str] = Counter()
@@ -204,8 +208,7 @@ def dashboard(
         matched.update(s.skill for s in match.skills if s.status == "matched")
         missing.update(s.skill for s in match.skills if s.status != "matched")
     return DashboardResponse(
-        total_jobs=total_jobs,
-        synthetic_jobs=synthetic_jobs,
+        catalogue=catalogue_service.statistics(db, settings),
         recommended_jobs=len(recommendations),
         average_score=round(sum(r.score for r in recommendations) / len(recommendations), 1)
         if recommendations

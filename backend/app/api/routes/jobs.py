@@ -1,15 +1,29 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, UploadFile, status
+from fastapi import APIRouter, File, Query, Request, UploadFile, status
 from pydantic import Field
 
-from app.api.deps import CurrentUser, DbDep, RetrieverDep, SettingsDep
+from app.api.deps import (
+    CurrentUser,
+    DbDep,
+    OptionalUser,
+    RetrieverDep,
+    SessionFactoryDep,
+    SettingsDep,
+)
 from app.core.errors import ConflictError, PayloadTooLargeError, UnsupportedFileError
-from app.jobs.ingestion import ARBEITNOW_SOURCE, fetch_arbeitnow, parse_csv
-from app.models import Job
+from app.core.rate_limit import live_search_limiter, search_limiter
+from app.jobs.csv_import import parse_csv
+from app.models import Job, User
 from app.repositories import jobs as job_repository
+from app.schemas.catalogue import (
+    CatalogueStatistics,
+    JobSourceInfo,
+    LiveSearchRequest,
+    LiveSearchResponse,
+    SyncStatus,
+)
 from app.schemas.jobs import (
-    ExternalIngestRequest,
     IngestResponse,
     JobCreate,
     JobDetail,
@@ -21,14 +35,18 @@ from app.schemas.jobs import (
     JobSort,
     JobSummary,
 )
-from app.services import job_service, matching_service
+from app.services import catalogue_service, job_service, matching_service
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 
 
-def _detail(job: Job, user_id: int) -> JobDetail:
+def _id(user: User | None) -> int | None:
+    return user.id if user else None
+
+
+def _detail(job: Job, user_id: int | None) -> JobDetail:
     detail = JobDetail.model_validate(job)
-    detail.is_owner = job.owner_id == user_id
+    detail.is_owner = user_id is not None and job.owner_id == user_id
     return detail
 
 
@@ -39,9 +57,10 @@ class JobListQuery(JobFilters):
 
 
 @router.get("")
-def list_jobs(user: CurrentUser, db: DbDep, query: Annotated[JobListQuery, Query()]) -> JobPage:
+def list_jobs(user: OptionalUser, db: DbDep, query: Annotated[JobListQuery, Query()]) -> JobPage:
+    """Open jobs. Real jobs can be browsed without an account; demo jobs need `demo=true`."""
     jobs, total = job_repository.list_page(
-        db, user.id, query, query.sort, query.page, query.page_size
+        db, _id(user), query, query.sort, query.page, query.page_size
     )
     items = [JobSummary.model_validate(job) for job in jobs]
     return JobPage(items=items, total=total, page=query.page, page_size=query.page_size)
@@ -57,10 +76,27 @@ def create_job(data: JobCreate, user: CurrentUser, db: DbDep, retriever: Retriev
 
 
 @router.get("/facets")
-def get_facets(user: CurrentUser, db: DbDep) -> JobFacets:
-    """Categories and locations that occur in the visible jobs."""
-    categories, locations = job_repository.distinct_values(db, user.id)
-    return JobFacets(categories=categories, locations=locations)
+def get_facets(user: OptionalUser, db: DbDep, demo: bool = False) -> JobFacets:
+    """Filter values that occur in the open jobs."""
+    return JobFacets(**job_repository.distinct_values(db, _id(user), demo))
+
+
+@router.get("/sources")
+def get_sources(db: DbDep, settings: SettingsDep) -> list[JobSourceInfo]:
+    """Supported job providers and whether they currently deliver jobs."""
+    return catalogue_service.list_sources(db, settings)
+
+
+@router.get("/sync/status")
+def get_sync_status(db: DbDep, settings: SettingsDep) -> SyncStatus:
+    """How current the catalogue is."""
+    return catalogue_service.sync_status(db, settings)
+
+
+@router.get("/statistics")
+def get_statistics(db: DbDep, settings: SettingsDep) -> CatalogueStatistics:
+    """Counts of open, real jobs."""
+    return catalogue_service.statistics(db, settings)
 
 
 @router.post("/ingest")
@@ -85,29 +121,20 @@ def ingest_csv(
     return response
 
 
-@router.post("/ingest/external")
-def ingest_external(
-    data: ExternalIngestRequest, user: CurrentUser, db: DbDep, retriever: RetrieverDep
-) -> IngestResponse:
-    """Import current openings from the public Arbeitnow job board API."""
-    records = fetch_arbeitnow(data.query, data.limit)
-    response, _ = job_service.ingest(
-        db, retriever, records, source=ARBEITNOW_SOURCE, owner_id=user.id
-    )
-    return response
-
-
 @router.post("/search")
 def search_jobs(
     data: JobSearchRequest,
-    user: CurrentUser,
+    request: Request,
+    user: OptionalUser,
     db: DbDep,
     retriever: RetrieverDep,
     settings: SettingsDep,
 ) -> JobSearchResponse:
-    """Natural-language search with hybrid retrieval."""
-    hits, total, interpretation = job_service.search(db, retriever, data, user.id)
-    context = matching_service.load_context(db, user, retriever, settings)
+    """Natural-language search with hybrid retrieval over the stored jobs."""
+    client = request.client.host if request.client else "unknown"
+    search_limiter.hit(f"user:{user.id}" if user else f"address:{client}")
+    hits, total, interpretation = job_service.search(db, retriever, data, _id(user))
+    context = matching_service.load_context(db, user, retriever, settings) if user else None
     if context is not None:
         jobs = job_repository.get_many(db, [hit.job.id for hit in hits])
         for hit in hits:
@@ -121,9 +148,29 @@ def search_jobs(
     )
 
 
+@router.post("/search/live")
+def search_live(
+    data: LiveSearchRequest,
+    user: CurrentUser,
+    db: DbDep,
+    settings: SettingsDep,
+    retriever: RetrieverDep,
+    session_factory: SessionFactoryDep,
+) -> LiveSearchResponse:
+    """Ask the job providers for new listings and add them to the catalogue.
+
+    Only the job title words, place and work mode are sent, nothing about the user.
+    """
+    live_search_limiter.hit(f"user:{user.id}")
+    result = catalogue_service.live_search(session_factory, settings, data.query)
+    if result.found:
+        retriever.sync(db)
+    return result
+
+
 @router.get("/{job_id}")
-def get_job(job_id: int, user: CurrentUser, db: DbDep) -> JobDetail:
-    return _detail(job_service.get_job(db, job_id, user.id), user.id)
+def get_job(job_id: int, user: OptionalUser, db: DbDep) -> JobDetail:
+    return _detail(job_service.get_job(db, job_id, _id(user)), _id(user))
 
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)

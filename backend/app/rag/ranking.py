@@ -17,6 +17,7 @@ from app.rag.embeddings import Vectors
 from app.schemas.matching import MatchResult, ScoreComponent, SkillMatch
 from app.schemas.ranking import RankingWeights
 from app.utils.levels import EDUCATION_ORDER, EXPERIENCE_ORDER
+from app.utils.places import countries_of
 from app.utils.skills import expand_skills, extract_skills, normalize_skills, related_skills
 
 # Credit for a related tool (e.g. TensorFlow where PyTorch is required).
@@ -226,8 +227,16 @@ def _education(features: CandidateFeatures, job: Job) -> tuple[float | None, str
 
 def _location(features: CandidateFeatures, job: Job) -> tuple[float, str] | None:
     if job.is_remote and features.open_to_remote:
+        wanted = countries_of(features.preferred_locations)
+        # Many remote jobs only accept candidates from certain countries.
+        if wanted and job.countries and not wanted & set(job.countries):
+            return 0.0, f"Remote, but only open to candidates in: {job.location}"
         return 1.0, "Remote, which you are open to"
     if not features.preferred_locations:
+        return None
+    if job.is_remote and not job.location:
+        return 0.0, "Remote, which you are not looking for"
+    if not job.location:
         return None
     location = job.location.lower()
     if any(place in location or location in place for place in features.preferred_locations):
@@ -235,7 +244,9 @@ def _location(features: CandidateFeatures, job: Job) -> tuple[float, str] | None
     return 0.0, f"{job.location} is not among your preferred locations"
 
 
-def _level(features: CandidateFeatures, job: Job) -> tuple[float, str]:
+def _level(features: CandidateFeatures, job: Job) -> tuple[float, str] | None:
+    if job.experience_level is None:
+        return None
     distance = abs(EXPERIENCE_ORDER[features.level] - EXPERIENCE_ORDER[job.experience_level])
     detail = f"Your level: {features.level}; job level: {job.experience_level}"
     return _LEVEL_SCORES.get(distance, 0.0), detail

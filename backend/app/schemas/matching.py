@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.catalogue import CatalogueStatistics
 from app.schemas.jobs import JobDetail, JobSummary
 from app.schemas.ranking import RankingWeights
 from app.utils.levels import ExperienceLevel
@@ -166,9 +167,8 @@ class ScoreBucket(BaseModel):
 
 
 class DashboardResponse(BaseModel):
-    total_jobs: int
-    synthetic_jobs: int
-    recommended_jobs: int
+    catalogue: CatalogueStatistics
+    recommended_jobs: int = Field(description="Open jobs that match the profile")
     average_score: float | None
     has_profile: bool
     is_stale: bool

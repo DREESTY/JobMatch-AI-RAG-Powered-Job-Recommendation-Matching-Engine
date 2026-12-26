@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from app.schemas.profile import RequiredLine, SkillName
-from app.utils.levels import EducationLevel, EmploymentType, ExperienceLevel
+from app.utils.levels import EducationLevel, EmploymentType, ExperienceLevel, RemoteStatus
 
 JobSort = Literal["relevance", "newest", "title", "company"]
 
@@ -45,6 +45,7 @@ class JobCreate(BaseModel):
     employment_type: EmploymentType | None = None
     category: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     is_remote: bool | None = None
+    remote_status: RemoteStatus | None = None
     source_url: Annotated[str, StringConstraints(max_length=1000)] | None = None
 
     @field_validator("source_url")
@@ -72,23 +73,60 @@ class JobSummary(BaseModel):
     id: int
     title: str
     company: str
-    location: str
-    is_remote: bool
+    location: str | None = Field(description="null if the source does not state one")
+    countries: list[str]
+    remote_status: RemoteStatus | None = Field(description="null if not stated")
     category: str
-    experience_level: ExperienceLevel
-    employment_type: EmploymentType
+    experience_level: ExperienceLevel | None
+    employment_type: EmploymentType | None
     min_years: float | None
     max_years: float | None
     required_skills: list[str]
     preferred_skills: list[str]
-    source: str
+    salary_min: float | None
+    salary_max: float | None
+    salary_currency: str | None
+    salary_period: str | None
+    salary_text: str | None
+    source_name: str
+    external_job_id: str | None
     source_url: str | None
-    is_synthetic: bool
-    created_at: datetime
+    original_application_url: str | None
+    source_published_at: datetime | None = Field(
+        description="Date stated by the source; null if it states none"
+    )
+    source_date_is_update: bool = Field(
+        description="The source only publishes when the listing was last changed"
+    )
+    first_seen_at: datetime = Field(description="When this platform discovered the job")
+    last_seen_at: datetime
+    last_verified_at: datetime | None = Field(
+        description="When a source last confirmed that the job is open"
+    )
+    expires_at: datetime | None
+    is_active: bool
+    is_demo: bool
+
+
+class JobListing(BaseModel):
+    """One place where a job is advertised."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    source_name: str
+    source_url: str
+    application_url: str
+    published_at: datetime | None
+    date_is_update: bool
+    last_verified_at: datetime
+    is_active: bool
 
 
 class JobDetail(JobSummary):
     description: str
+    description_is_excerpt: bool
+    inactive_reason: str | None
+    sources: list[JobListing]
     education_level: EducationLevel
     education_requirement: str
     is_owner: bool = False
@@ -102,6 +140,15 @@ class JobFilters(BaseModel):
     experience_level: ExperienceLevel | None = None
     employment_type: EmploymentType | None = None
     remote_only: bool = False
+    remote_status: RemoteStatus | None = None
+    country: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    source: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] = ""
+    posted_within_days: int | None = Field(
+        default=None, ge=1, le=365, description="Only jobs with a stated date in this period"
+    )
+    demo: bool = Field(
+        default=False, description="Show the synthetic demo jobs instead of real ones"
+    )
 
 
 class JobPage(BaseModel):
@@ -114,6 +161,8 @@ class JobPage(BaseModel):
 class JobFacets(BaseModel):
     categories: list[str]
     locations: list[str]
+    countries: list[str]
+    sources: list[str]
 
 
 class JobSearchRequest(BaseModel):
@@ -134,8 +183,8 @@ class QueryInterpretation(BaseModel):
     employment_type: EmploymentType | None
     location: str | None
     remote: bool
-    # True when the inferred constraints matched nothing and were dropped.
-    relaxed: bool = False
+    # Set when nothing met every inferred constraint and some of them were dropped.
+    relaxation: str | None = None
 
 
 class JobSearchHit(BaseModel):
@@ -163,10 +212,3 @@ class IngestResponse(BaseModel):
     duplicates: int
     errors: list[RowError]
     indexed_jobs: int
-
-
-class ExternalIngestRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    query: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
-    limit: int = Field(default=20, ge=1, le=50)

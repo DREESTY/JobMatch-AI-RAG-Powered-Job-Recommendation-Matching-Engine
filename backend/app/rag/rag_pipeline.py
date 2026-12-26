@@ -158,7 +158,7 @@ def _resume_context(profile: CandidateProfile) -> str:
 
 def _job_context(job: Job) -> str:
     return (
-        f"Title: {job.title}\nCompany: {job.company}\nLocation: {job.location}\n"
+        f"Title: {job.title}\nCompany: {job.company}\nLocation: {job.location or 'not stated'}\n"
         f"Education: {job.education_requirement or 'not stated'}\n"
         f"Required skills: {', '.join(job.required_skills) or 'not stated'}\n"
         f"Preferred skills: {', '.join(job.preferred_skills) or 'not stated'}\n"

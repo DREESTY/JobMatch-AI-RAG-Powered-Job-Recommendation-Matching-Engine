@@ -28,7 +28,7 @@ from app.rag.retriever import JobRetriever
 from app.repositories import jobs as job_repository
 from app.repositories import recommendations as recommendation_repository
 from app.repositories import users
-from app.schemas.jobs import JobDetail, JobSummary
+from app.schemas.jobs import JobDetail, JobFilters, JobSummary
 from app.schemas.matching import (
     Evidence,
     Explanation,
@@ -103,12 +103,15 @@ def require_context(
 
 
 def generate(
-    db: Session, user: User, retriever: JobRetriever, settings: Settings
+    db: Session, user: User, retriever: JobRetriever, settings: Settings, *, demo: bool = False
 ) -> GenerateResponse:
-    """Retrieve candidate jobs with hybrid search, rank them and store the best."""
+    """Retrieve candidate jobs with hybrid search, rank them and store the best.
+
+    Real and demo jobs have separate results; a run replaces only those of its kind.
+    """
     context = require_context(db, user, retriever, settings)
-    retriever.sync(db)
-    visible = job_repository.visible_hashes(db, user.id)
+    retriever.sync(db, wait=False)
+    visible = _searchable(db, user, retriever, demo)
     profile = context.profile
     keyword_query = " ".join([profile.headline, *profile.preferred_roles, *profile.skills])
     retrieved = retriever.retrieve(context.vectors, keyword_query, visible).fused
@@ -124,6 +127,7 @@ def generate(
     recommendation_repository.replace_all(
         db,
         user.id,
+        demo,
         [
             Recommendation(
                 user_id=user.id,
@@ -143,6 +147,10 @@ def generate(
         top_score=scored[0][1].score if scored else None,
         generated_at=generated_at,
     )
+
+
+def _searchable(db: Session, user: User, retriever: JobRetriever, demo: bool) -> dict[int, str]:
+    return retriever.indexed(job_repository.visible_hashes(db, user.id, JobFilters(demo=demo)))
 
 
 def _fingerprint(
@@ -171,7 +179,7 @@ def is_stale(
     profile = users.get_profile(db, user.id)
     if latest is None or profile is None:
         return False
-    visible = job_repository.visible_hashes(db, user.id)
+    visible = _searchable(db, user, retriever, latest.job.is_demo)
     current = _fingerprint(profile, weights_for(user, settings), visible, retriever)
     return current != latest.fingerprint
 
@@ -204,7 +212,8 @@ def analyse(
 ) -> MatchAnalysis:
     """Full analysis of one job. Cached AI explanations are reused when still valid."""
     context = require_context(db, user, retriever, settings)
-    retriever.sync(db)
+    # Only a job that is not indexed yet is worth waiting for.
+    retriever.sync(db, wait=not retriever.indexed({job.id: job.content_hash}))
     match = context.score(job)
     passages, _ = retriever.vectors.job_vectors(job.id)
     evidence = find_evidence(

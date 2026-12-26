@@ -20,6 +20,7 @@ from app.rag.vector_store import JobVectorStore
 logger = logging.getLogger(__name__)
 
 _EMBED_BATCH = 64
+_SAVE_EVERY = 8  # batches
 
 
 @dataclass(frozen=True)
@@ -38,14 +39,19 @@ class JobRetriever:
         self._keyword_hashes: dict[int, str] = {}
         self._sync_lock = threading.Lock()
 
-    def sync(self, db: Session) -> int:
+    def sync(self, db: Session, *, wait: bool = True) -> int:
         """Index new or changed jobs and drop deleted ones. Returns the job count.
 
         The database is the source of truth. Comparing content hashes is cheap, so this
         runs before every retrieval; jobs added by another process or a lost index file
         therefore repair themselves.
+
+        With ``wait=False``, a request does not queue behind another thread that is
+        embedding a large import. It works with the jobs indexed so far.
         """
-        with self._sync_lock:
+        if not self._sync_lock.acquire(blocking=wait):
+            return len(self.vectors.job_hashes)
+        try:
             current = {
                 row.id: row.content_hash for row in db.execute(select(Job.id, Job.content_hash))
             }
@@ -54,18 +60,28 @@ class JobRetriever:
             changed = [job_id for job_id, value in current.items() if indexed.get(job_id) != value]
             if removed:
                 self.vectors.remove_jobs(removed)
-            for start in range(0, len(changed), _EMBED_BATCH):
-                batch = changed[start : start + _EMBED_BATCH]
-                self._embed_jobs(list(db.scalars(select(Job).where(Job.id.in_(batch)))))
-            if removed or changed:
-                self.vectors.save()
-                logger.info("Job index: %d updated, %d removed", len(changed), len(removed))
+            # Takes a moment, while embedding a first import takes minutes.
             if self._keyword_hashes != current:
                 self._keywords = BM25Index(
                     {j.id: job_keyword_text(j) for j in db.scalars(select(Job))}
                 )
                 self._keyword_hashes = current
+            for start in range(0, len(changed), _EMBED_BATCH):
+                batch = changed[start : start + _EMBED_BATCH]
+                self._embed_jobs(list(db.scalars(select(Job).where(Job.id.in_(batch)))))
+                if start and start % (_EMBED_BATCH * _SAVE_EVERY) == 0:
+                    self.vectors.save()  # an interrupted import continues from here
+            if removed or changed:
+                self.vectors.save()
+                logger.info("Job index: %d updated, %d removed", len(changed), len(removed))
             return len(current)
+        finally:
+            self._sync_lock.release()
+
+    def indexed(self, jobs: dict[int, str]) -> dict[int, str]:
+        """Those of the given jobs whose current content is searchable."""
+        known = self.vectors.job_hashes
+        return {job_id: value for job_id, value in jobs.items() if known.get(job_id) == value}
 
     def _embed_jobs(self, jobs: list[Job]) -> None:
         passages = {job.id: job_passages(job) for job in jobs}
