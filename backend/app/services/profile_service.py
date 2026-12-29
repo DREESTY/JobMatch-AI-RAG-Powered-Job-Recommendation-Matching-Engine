@@ -13,7 +13,7 @@ from app.models import CandidateChunk, CandidateProfile, User, utcnow
 from app.rag.documents import candidate_passages
 from app.rag.embeddings import EmbeddingService, Vectors
 from app.repositories import users
-from app.resume.extractor import ExtractionResult, extract_profile
+from app.resume.extractor import ExtractionResult, extract_profile, summarise_experience
 from app.resume.parser import extract_text
 from app.schemas.profile import ProfileContent, ProfileResponse, ProfileUpdate
 from app.utils.skills import group_by_category, normalize_skills
@@ -31,6 +31,9 @@ def get_or_create(db: Session, user: User) -> CandidateProfile:
             preferred_roles=[],
             preferred_locations=[],
             open_to_remote=True,
+            preferred_job_types=[],
+            strict_experience=False,
+            extraction_confidence={},
             **ProfileContent().model_dump(),
         )
         profile.content_hash = _content_hash(profile)
@@ -54,6 +57,8 @@ def to_response(user: User, profile: CandidateProfile) -> ProfileResponse:
         resume_uploaded_at=profile.resume_uploaded_at,
         updated_at=profile.updated_at,
         is_matchable=is_matchable(profile),
+        experience_summary=summarise_experience(profile.experience),
+        extraction_confidence=profile.extraction_confidence or {},
     )
 
 
@@ -85,6 +90,7 @@ def import_resume(
         profile.resume_text = text
         profile.resume_uploaded_at = utcnow()
         _apply(profile, ProfileContent.model_validate(result.profile.model_dump()))
+        profile.extraction_confidence = dict(result.profile.confidence)
         _refresh_embeddings(profile, embeddings)
         db.commit()
     except Exception:
@@ -100,6 +106,7 @@ def update_profile(
 ) -> CandidateProfile:
     profile = get_or_create(db, user)
     _apply(profile, data)
+    profile.extraction_confidence = {}  # reviewed by the user
     _refresh_embeddings(profile, embeddings)
     db.commit()
     return profile

@@ -6,11 +6,27 @@ Everything is returned for the user to review and correct.
 """
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
-from app.schemas.profile import EducationItem, ExperienceItem, ExtractedProfile, ProjectItem
-from app.utils.levels import detect_level, education_levels_in, level_from_years
+from app.schemas.profile import (
+    Confidence,
+    EducationItem,
+    ExperienceItem,
+    ExperienceKind,
+    ExperienceSummary,
+    ExtractedProfile,
+    ProjectItem,
+)
+from app.utils.levels import (
+    ExperienceLevel,
+    detect_level,
+    education_levels_in,
+    is_graduate_program,
+    level_from_years,
+)
 from app.utils.skills import CATEGORY_OF, extract_skills, normalize_skill, normalize_skills
 
 _HEADINGS: dict[str, tuple[str, ...]] = {
@@ -25,9 +41,15 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
     ),
     "experience": (
         "experience", "work experience", "professional experience", "employment",
-        "employment history", "work history", "internships", "internship",
-        "internship experience", "relevant experience", "career history",
-        "experience and internships",
+        "employment history", "work history", "relevant experience", "career history",
+        "experience and internships", "work experience and internships", "industry experience",
+    ),
+    "internships": (
+        "internships", "internship", "internship experience", "industrial training",
+        "summer internship", "internships and training",
+    ),
+    "research": (
+        "research experience", "research", "research work", "research and publications",
     ),
     "education": (
         "education", "academic background", "academics", "educational qualifications",
@@ -37,10 +59,12 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
     "projects": (
         "projects", "personal projects", "academic projects", "key projects",
         "selected projects", "relevant projects", "project experience", "technical projects",
+        "project work", "major projects", "academic project", "project", "projects undertaken",
     ),
     "certifications": (
         "certifications", "certificates", "licenses and certifications",
         "courses and certifications", "certifications and courses", "courses", "training",
+        "certifications and training", "professional certifications", "online courses",
     ),
     "other": (
         "achievements", "awards", "honors", "honours", "publications", "languages",
@@ -85,6 +109,15 @@ _ROLE_WORD = re.compile(
 _INSTITUTION = re.compile(
     r"\b(university|college|institute|school|academy|polytechnic|iit|nit|iiit|bits)\b", re.I
 )
+_INTERN = re.compile(r"\b(intern(ship)?|trainee|apprentice)\b", re.I)
+_RESEARCH = re.compile(
+    r"\bresearch (assistant|associate|intern|fellow|scholar|trainee)\b|\bteaching assistant\b", re.I
+)
+_ACADEMIC = re.compile(
+    r"\b(academic|college|university|course|capstone|final[- ]year|semester|mini|major)[- ]"
+    r"project\b|\bcoursework\b",
+    re.I,
+)
 _SEPARATOR = re.compile(r"\s+[|–—•-]\s+|\s*\|\s*|\t+|\s+at\s+|\s+@\s+|,\s+")
 
 
@@ -99,12 +132,27 @@ def extract_profile(text: str, today: date | None = None) -> ExtractionResult:
     today = today or date.today()
     sections = split_sections(text)
     header = sections.get("header", [])
-    experience = _parse_experience(sections.get("experience", []))
-    years = _years_of_experience(sections.get("experience", []), today)
-    if years == 0 and (stated := _STATED_YEARS.search(text)):
+    experience = [
+        item
+        for section, kind in _EXPERIENCE_SECTIONS
+        for item in _parse_experience(sections.get(section, []), kind)
+    ][:30]
+    summary = summarise_experience([item.model_dump() for item in experience], today)
+    years = round(summary.professional_months / 12, 1)
+    undated = any(item.kind == "professional" and not item.period for item in experience)
+    introduction = "\n".join([*header, *sections.get("summary", [])])
+    stated = _STATED_YEARS.search(introduction)
+    # What the candidate says about themselves counts only where no dates contradict it.
+    stated_years = bool(stated) and years == 0 and (undated or not experience)
+    if stated and stated_years:
         years = min(float(stated.group(1)), 60)
 
-    skills = normalize_skills([*_listed_skills(sections.get("skills", [])), *extract_skills(text)])
+    # Hobbies, spoken languages and references are not evidence of a skill.
+    relevant = "\n".join(
+        line for name, lines in sections.items() if name != "other" for line in lines
+    )
+    listed = _listed_skills(sections.get("skills", []))
+    skills = normalize_skills([*listed, *extract_skills(relevant)])
     email = _EMAIL.search(text)
     phone = _PHONE.search(" \n".join(header))
     profile = ExtractedProfile(
@@ -117,17 +165,98 @@ def extract_profile(text: str, today: date | None = None) -> ExtractionResult:
         education=_parse_education(sections.get("education", [])),
         experience=experience,
         projects=_parse_projects(sections.get("projects", [])),
-        certifications=[
-            line.lstrip("- ")[:200] for line in sections.get("certifications", []) if len(line) > 3
-        ][:40],
+        certifications=_parse_certifications(sections.get("certifications", [])),
         years_experience=years,
         experience_level=_infer_level(experience, years),
     )
+    if years == 0 and _is_student(profile.education, today):
+        profile.experience_level = "intern"
+    profile.confidence = _confidence(profile, listed, stated_years)
     return ExtractionResult(
         profile=profile,
         detected_sections=[name for name in sections if name not in {"header", "other"}],
-        warnings=_warnings(profile),
+        warnings=_warnings(profile, stated_years),
     )
+
+
+_EXPERIENCE_SECTIONS: tuple[tuple[str, ExperienceKind], ...] = (
+    ("experience", "professional"),
+    ("internships", "internship"),
+    ("research", "research"),
+)
+
+
+def summarise_experience(
+    entries: Sequence[Mapping[str, Any]], today: date | None = None
+) -> ExperienceSummary:
+    """Months per kind of experience. Entries without dates count as zero, not as a guess."""
+    today = today or date.today()
+
+    def months(kind: str) -> int:
+        periods = [e["period"] for e in entries if e.get("kind", "professional") == kind]
+        return _months_covered(periods, today)
+
+    return ExperienceSummary(
+        professional_months=months("professional"),
+        internship_months=months("internship"),
+        research_months=months("research"),
+    )
+
+
+def _kind_of(title: str, company: str, default: ExperienceKind) -> ExperienceKind:
+    heading = f"{title} {company}"
+    if _ACADEMIC.search(heading):
+        return "academic"
+    if _RESEARCH.search(title):
+        return "research"
+    # "Graduate Engineer Trainee" is a permanent job in India.
+    if _INTERN.search(title) and not is_graduate_program(title):
+        return "internship"
+    return default
+
+
+def _is_student(education: list[EducationItem], today: date) -> bool:
+    """A degree that ends in the future."""
+    years = [int(year) for item in education for year in _YEAR.findall(item.year)]
+    return bool(years) and max(years) > today.year
+
+
+def _parse_certifications(lines: list[str]) -> list[str]:
+    """One entry per certificate; lines broken by the page width are joined again."""
+    bulleted = any(line.startswith("-") for line in lines)
+    entries: list[str] = []
+    for line in lines:
+        text = line.lstrip("- ").strip()
+        if len(text) <= 3 or _DATE_RANGE.fullmatch(text) or re.fullmatch(r"[\d\s/.-]+", text):
+            continue
+        if entries and not line.startswith("-") and (bulleted or text[0].islower()):
+            entries[-1] = f"{entries[-1]} {text}"
+        else:
+            entries.append(text)
+    return [entry[:200] for entry in entries][:40]
+
+
+def _confidence(
+    profile: ExtractedProfile, listed_skills: list[str], stated_years: bool
+) -> dict[str, Confidence]:
+    """How much of each section was recognised. A guide for what to check first."""
+
+    def share(complete: list[bool]) -> Confidence:
+        if not complete:
+            return "low"
+        return "high" if all(complete) else "medium" if any(complete) else "low"
+
+    professional = [item for item in profile.experience if item.kind == "professional"]
+    return {
+        "skills": "high" if len(listed_skills) >= 5 else "medium" if profile.skills else "low",
+        "experience": share([bool(e.title and e.company and e.period) for e in profile.experience]),
+        "years_experience": "medium"
+        if stated_years
+        else share([bool(e.period) for e in professional] or [not profile.experience]),
+        "education": share([bool(e.degree and e.institution) for e in profile.education]),
+        "projects": share([bool(p.name and p.description) for p in profile.projects]),
+        "certifications": "medium" if profile.certifications else "low",
+    }
 
 
 def split_sections(text: str) -> dict[str, list[str]]:
@@ -210,11 +339,11 @@ def _listed_skills(lines: list[str]) -> list[str]:
     return skills
 
 
-def _parse_experience(lines: list[str]) -> list[ExperienceItem]:
+def _parse_experience(lines: list[str], kind: ExperienceKind) -> list[ExperienceItem]:
     anchors = [index for index, line in enumerate(lines) if _DATE_RANGE.search(line)]
     if not anchors:
         text = _join_wrapped(lines)
-        return [ExperienceItem(description=text[:5000])] if text else []
+        return [ExperienceItem(kind=kind, description=text[:5000])] if text else []
 
     # An entry starts at the heading lines directly above its date line.
     starts: list[int] = []
@@ -244,6 +373,7 @@ def _parse_experience(lines: list[str]) -> list[ExperienceItem]:
         title, company = _split_title_company(_heading_parts(heading))
         entries.append(
             ExperienceItem(
+                kind=_kind_of(title, company, kind),
                 title=title[:200],
                 company=company[:200],
                 period=match.group(0).strip("() ")[:60],
@@ -304,15 +434,16 @@ def _parse_point(raw: str, today: date, is_end: bool) -> int | None:
         month = _MONTHS.get(value[:3], 6)
     if not (1 <= month <= 12 and 1950 <= year <= today.year + 1):
         return None
-    return year * 12 + month + (1 if is_end and value[:3] in _MONTHS else 0)
+    # The last month counts in full if one is named.
+    return year * 12 + month + (1 if is_end and (slash or value[:3] in _MONTHS) else 0)
 
 
-def _years_of_experience(lines: list[str], today: date) -> float:
-    """Total time covered by dated entries, counting overlapping jobs once."""
+def _months_covered(periods: list[str], today: date) -> int:
+    """Months covered by a list of date ranges, counting overlapping ones once."""
     now = today.year * 12 + today.month
     intervals: list[tuple[int, int]] = []
-    for line in lines:
-        if match := _DATE_RANGE.search(line):
+    for period in periods:
+        if match := _DATE_RANGE.search(period):
             start = _parse_point(match.group("start"), today, is_end=False)
             end = _parse_point(match.group("end"), today, is_end=True)
             if start is not None and end is not None and min(end, now) > start:
@@ -322,12 +453,13 @@ def _years_of_experience(lines: list[str], today: date) -> float:
     for start, end in sorted(intervals):
         months += max(0, end - max(start, covered_until))
         covered_until = max(covered_until, end)
-    return round(min(months / 12, 60), 1)
+    return min(months, 720)
 
 
-def _infer_level(experience: list[ExperienceItem], years: float) -> str:
+def _infer_level(experience: list[ExperienceItem], years: float) -> ExperienceLevel:
     by_years = level_from_years(years)
-    latest_title_level = detect_level(experience[0].title) if experience else None
+    professional = [item for item in experience if item.kind == "professional"]
+    latest_title_level = detect_level(professional[0].title) if professional else None
     # A senior title outranks thin date information, but an internship title does
     # not mean that the candidate is still looking for internships.
     if latest_title_level in {"senior", "lead"} and years >= 3:
@@ -409,7 +541,7 @@ def _parse_projects(lines: list[str]) -> list[ProjectItem]:
     return projects[:30]
 
 
-def _warnings(profile: ExtractedProfile) -> list[str]:
+def _warnings(profile: ExtractedProfile, stated_years: bool) -> list[str]:
     warnings = []
     if not profile.skills:
         warnings.append("No skills were recognised. Add them manually to get useful matches.")
@@ -417,4 +549,16 @@ def _warnings(profile: ExtractedProfile) -> list[str]:
         warnings.append("No work experience section was found.")
     if not profile.education:
         warnings.append("No education section was found.")
+    if stated_years:
+        warnings.append(
+            f"Your experience has no dates, so the {profile.years_experience:g} years come from "
+            "your introduction. Please check them."
+        )
+    elif any(e.kind == "professional" and not e.period for e in profile.experience):
+        warnings.append("Some jobs have no dates and are not counted in your years of experience.")
+    if profile.experience and all(e.kind != "professional" for e in profile.experience):
+        warnings.append(
+            "Internships, research and academic projects are listed, but they do not count as "
+            "years of professional experience."
+        )
     return warnings

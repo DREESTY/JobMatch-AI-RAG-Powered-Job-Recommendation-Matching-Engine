@@ -6,11 +6,12 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { api, errorMessage } from "@/lib/api";
-import { EDUCATION_LABELS, LEVEL_LABELS } from "@/lib/format";
+import { durationLabel, EDUCATION_LABELS, EMPLOYMENT_LABELS, LEVEL_LABELS } from "@/lib/format";
 import { useInvalidateMatches } from "@/lib/queries";
-import { EDUCATION_LEVELS, type EducationLevel, EXPERIENCE_LEVELS, type ExperienceLevel, type Profile, type ProfileUpdate } from "@/lib/types";
+import { type Confidence, EDUCATION_LEVELS, type EducationLevel, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, type ExperienceKind, type ExperienceLevel, type Profile, type ProfileUpdate } from "@/lib/types";
 
 import { TagInput } from "./tag-input";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card, CardHeader } from "./ui/card";
 import { Field, Input, Select, Textarea } from "./ui/field";
@@ -18,16 +19,17 @@ import { Switch } from "./ui/switch";
 
 function toDraft(profile: Profile): ProfileUpdate {
   const { headline, summary, phone, skills, education, experience, projects, certifications } = profile;
-  const { years_experience, experience_level, preferred_roles, preferred_locations, open_to_remote } = profile;
+  const { years_experience, experience_level, preferred_roles, preferred_locations, open_to_remote, preferred_job_types, strict_experience } = profile;
   return {
     headline, summary, phone, skills, education, experience, projects, certifications,
-    years_experience, experience_level, preferred_roles, preferred_locations, open_to_remote,
+    years_experience, experience_level, preferred_roles, preferred_locations, open_to_remote, preferred_job_types, strict_experience,
   };
 }
 
 export function ProfileForm({ profile }: { profile: Profile }) {
   const queryClient = useQueryClient();
   const invalidate = useInvalidateMatches();
+  const confidence = profile.extraction_confidence;
   const [saved] = useState(() => toDraft(profile));
   const [draft, setDraft] = useState(saved);
   const set = (changes: Partial<ProfileUpdate>) => setDraft((current) => ({ ...current, ...changes }));
@@ -69,12 +71,35 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               </Select>
             )}
           </Field>
-          <Field label="Years of experience">
+          <Field label="Years of experience" hint={experienceHint(profile)}>
             {(field) => <Input {...field} type="number" min={0} max={60} step={0.1} required value={Number.isNaN(draft.years_experience) ? "" : draft.years_experience} onChange={(event) => set({ years_experience: event.target.valueAsNumber })} />}
           </Field>
           <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2">
             <Switch checked={draft.open_to_remote} onCheckedChange={(open_to_remote) => set({ open_to_remote })} />
             Open to remote work
+          </label>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-2 text-[13px] font-semibold">Kinds of employment you look for</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {EMPLOYMENT_TYPES.map((type) => (
+                <label key={type} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={draft.preferred_job_types.includes(type)}
+                    onChange={(event) => set({ preferred_job_types: EMPLOYMENT_TYPES.filter((other) => (other === type ? event.target.checked : draft.preferred_job_types.includes(other))) })}
+                  />
+                  {EMPLOYMENT_LABELS[type]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="flex items-start gap-3 text-sm sm:col-span-2">
+            <Switch checked={draft.strict_experience} onCheckedChange={(strict_experience) => set({ strict_experience })} aria-label="Only recommend jobs at my level" />
+            <span>
+              <span className="font-semibold">Only recommend jobs at my level</span>
+              <span className="block text-[13px] text-muted-foreground">Leaves out jobs that state another level, more experience or another kind of employment. Jobs that do not say stay in.</span>
+            </span>
           </label>
         </div>
       </Card>
@@ -95,17 +120,18 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </Card>
 
       <Card>
-        <CardHeader title="Skills" description="Known spellings are unified when you save, for example “golang” becomes “Go”." />
+        <CardHeader title="Skills" description="Known spellings are unified when you save, for example “golang” becomes “Go”." action={<ConfidenceBadge value={confidence.skills} />} />
         <Field label="Your skills">
           {(field) => <TagInput {...field} values={draft.skills} onChange={(skills) => set({ skills })} placeholder="Python" />}
         </Field>
       </Card>
 
       <ListCard
-        title="Work experience"
+        title="Experience"
+        badge={<ConfidenceBadge value={confidence.experience} />}
         addLabel="Add position"
         items={draft.experience}
-        blank={{ title: "", company: "", period: "", description: "" }}
+        blank={{ kind: "professional" as ExperienceKind, title: "", company: "", period: "", description: "" }}
         onChange={(experience) => set({ experience })}
         describe={(item) => item.title || "position"}
       >
@@ -114,6 +140,17 @@ export function ProfileForm({ profile }: { profile: Profile }) {
             <Field label="Title">{(field) => <Input {...field} value={item.title} maxLength={200} onChange={(event) => update({ title: event.target.value })} />}</Field>
             <Field label="Company">{(field) => <Input {...field} value={item.company} maxLength={200} onChange={(event) => update({ company: event.target.value })} />}</Field>
             <Field label="Period">{(field) => <Input {...field} value={item.period} maxLength={60} placeholder="Jan 2023 - Present" onChange={(event) => update({ period: event.target.value })} />}</Field>
+            <Field label="Kind" className="sm:col-span-1">
+              {(field) => (
+                <Select {...field} value={item.kind} onChange={(event) => update({ kind: event.target.value as ExperienceKind })}>
+                  {Object.entries(KIND_LABELS).map(([kind, label]) => (
+                    <option key={kind} value={kind}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
             <Field label="What you did" className="sm:col-span-3">
               {(field) => <Textarea {...field} value={item.description} maxLength={5000} onChange={(event) => update({ description: event.target.value })} />}
             </Field>
@@ -121,7 +158,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         )}
       </ListCard>
 
-      <ListCard title="Projects" addLabel="Add project" items={draft.projects} blank={{ name: "", description: "" }} onChange={(projects) => set({ projects })} describe={(item) => item.name || "project"}>
+      <ListCard title="Projects" badge={<ConfidenceBadge value={confidence.projects} />} addLabel="Add project" items={draft.projects} blank={{ name: "", description: "" }} onChange={(projects) => set({ projects })} describe={(item) => item.name || "project"}>
         {(item, update) => (
           <div className="grid gap-4">
             <Field label="Name">{(field) => <Input {...field} value={item.name} maxLength={200} onChange={(event) => update({ name: event.target.value })} />}</Field>
@@ -132,6 +169,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
       <ListCard
         title="Education"
+        badge={<ConfidenceBadge value={confidence.education} />}
         addLabel="Add education"
         items={draft.education}
         blank={{ degree: "", institution: "", level: "bachelor" as EducationLevel, year: "" }}
@@ -159,7 +197,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </ListCard>
 
       <Card>
-        <CardHeader title="Certifications" />
+        <CardHeader title="Certifications" action={<ConfidenceBadge value={confidence.certifications} />} />
         <Field label="Your certifications">
           {(field) => <TagInput {...field} values={draft.certifications} onChange={(certifications) => set({ certifications })} placeholder="AWS Cloud Practitioner" />}
         </Field>
@@ -182,8 +220,36 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   );
 }
 
+const KIND_LABELS: Record<ExperienceKind, string> = {
+  professional: "Job",
+  internship: "Internship",
+  research: "Research",
+  academic: "Academic project",
+};
+
+const CONFIDENCE = {
+  high: { label: "Read reliably", tone: "success" },
+  medium: { label: "Please check", tone: "warning" },
+  low: { label: "Little found", tone: "danger" },
+} as const;
+
+/** How well a section of the resume was recognised. Gone once the profile is saved. */
+function ConfidenceBadge({ value }: { value?: Confidence }) {
+  return value ? <Badge tone={CONFIDENCE[value].tone}>{CONFIDENCE[value].label}</Badge> : null;
+}
+
+/** What the dated entries add up to, so that the number can be checked. */
+function experienceHint({ experience_summary: found }: Profile): string {
+  const parts = [
+    found.internship_months > 0 && `${durationLabel(found.internship_months)} of internships`,
+    found.research_months > 0 && `${durationLabel(found.research_months)} of research`,
+  ].filter(Boolean);
+  return `Jobs only. Your dated jobs add up to ${durationLabel(found.professional_months)}${parts.length ? `, plus ${parts.join(" and ")}` : ""}.`;
+}
+
 interface ListCardProps<T> {
   title: string;
+  badge?: ReactNode;
   addLabel: string;
   items: T[];
   blank: T;
@@ -192,15 +258,18 @@ interface ListCardProps<T> {
   children: (item: T, update: (changes: Partial<T>) => void) => ReactNode;
 }
 
-function ListCard<T extends object>({ title, addLabel, items, blank, onChange, describe, children }: ListCardProps<T>) {
+function ListCard<T extends object>({ title, badge, addLabel, items, blank, onChange, describe, children }: ListCardProps<T>) {
   return (
     <Card>
       <CardHeader
         title={title}
         action={
-          <Button variant="outline" size="sm" onClick={() => onChange([...items, { ...blank }])}>
-            <Plus aria-hidden /> {addLabel}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {badge}
+            <Button variant="outline" size="sm" onClick={() => onChange([...items, { ...blank }])}>
+              <Plus aria-hidden /> {addLabel}
+            </Button>
+          </div>
         }
       />
       {items.length === 0 && <p className="text-sm text-muted-foreground">Nothing added yet.</p>}
