@@ -1,69 +1,48 @@
 # JobMatch AI
 
-Find real, current jobs, see how well each fits your resume, and apply on the original site.
+Find real, current jobs in India, see how well each fits your resume, and apply on the employer's own page.
 
-JobMatch AI is a full-stack job discovery and matching engine. It collects open vacancies from public job board
-APIs and compares them with your resume. It combines semantic search, keyword search and structured
-comparison of skills, experience and education. An LLM can write the explanations, but it never decides the
-score, and everything works without one.
+JobMatch AI is a full-stack job discovery and matching engine. It reads vacancies from the job boards that employers
+publish themselves and from public job board APIs, and compares them with your resume. It combines semantic search,
+keyword search and a structured comparison of skills, experience and education. An LLM can write the explanations, but
+it never decides the score, and everything works without one.
 
-![Match details](docs/screenshots/match-detail.png)
+![Recommended jobs](docs/screenshots/recommendations.png)
 
-## The problem
+**Contents:** [Overview](#1-overview) · [Architecture](#2-architecture) · [Features](#3-features) ·
+[Direct employers](#4-direct-employer-integration) · [Aggregators](#5-job-aggregators) ·
+[Supported systems](#6-supported-applicant-tracking-systems) · [India first](#7-india-first-discovery) ·
+[RAG](#8-rag-architecture) · [Hybrid retrieval](#9-hybrid-retrieval) · [Ranking](#10-ranking) ·
+[Accounts](#11-authentication-and-account-recovery) · [Database](#12-database-schema) · [API](#13-api) ·
+[Configuration](#14-environment-variables) · [Setup](#15-docker-and-local-setup) · [Testing](#16-testing) ·
+[Deployment](#17-deployment) · [Security](#18-security-and-privacy) · [Limitations](#19-known-limitations) ·
+[Future](#20-possible-improvements)
+
+## 1. Overview
 
 Keyword filters miss suitable jobs that use different words. Pure embedding search finds similar text, but cannot
 say whether you meet the requirements. LLM-only matching is hard to reproduce and can invent facts. JobMatch AI
 uses each technique for what it does well and shows how the result came about.
 
-## Features
-
-- **Accounts and profiles:** registration, login, editable profile, account deletion that removes all data.
-- **Resume parsing:** PDF and DOCX. Extracts skills, education, experience, projects and certifications, which
-  you can correct.
-- **Real job discovery:** scheduled synchronisation from documented job board APIs, merged across sources and checked
-  for freshness. Every job names its source and links to the original application page. Browsing needs no account.
-- **Own jobs:** CSV upload and a form for single jobs that no connected board has.
-- **Recommendations:** hybrid retrieval and a transparent score, with filters, sorting and pagination.
-- **Match analysis:** requirement-by-requirement comparison, score breakdown, resume lines next to the job lines they
-  resemble, explanation and suggestions.
-- **Skill gaps:** missing skills over all your recommendations, ordered by how much each would raise your scores.
-- **Natural-language search:** "Data Analyst Intern in Bangalore" becomes a search plus filters, and the interface
-  shows how the query was understood. A button searches the job boards directly for more.
-- **Dashboard and settings:** charts from your own data, adjustable ranking weights, a switch for AI explanations.
-- **Source management:** administrators see the state, counts and errors of each job board, start a synchronisation and
-  switch sources off.
-
-> **Demo data.** The repository also contains 108 **synthetic** jobs. They are never mixed with real ones: search,
-> recommendations and statistics leave them out unless you switch to "Demo data", where each carries a DEMO badge.
-> Set `SEED_DEMO_JOBS=false` to leave them out completely.
-
-## Screenshots
-
-| | |
-|---|---|
-| ![Real jobs](docs/screenshots/real-jobs.png) | ![Job sources](docs/screenshots/job-sources.png) |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Recommendations](docs/screenshots/recommendations.png) |
-| ![Job search](docs/screenshots/job-search.png) | ![Skill gaps](docs/screenshots/skill-gaps.png) |
-| ![Score breakdown](docs/screenshots/match-evidence.png) | ![Profile](docs/screenshots/profile.png) |
-| ![Landing page](docs/screenshots/landing.png) | ![Settings](docs/screenshots/settings.png) |
-
-The screenshots are taken by the end-to-end tests, with a fictional resume. Apart from the first row, they
-show the synthetic demo jobs.
-
-## Quick start
-
-With [Docker](https://docs.docker.com/get-docker/):
-
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost:3000>. The API documentation is at <http://localhost:8000/api/docs>. The first build
-downloads PyTorch and the embedding model, so it takes a while. The worker starts to collect real jobs at once; the first ones appear within a minute.
+Open <http://localhost:3000>. The first build downloads PyTorch and the embedding model, so it takes a while. The
+first jobs appear within minutes, because the worker starts to read the sources at once.
 
-For AI-written explanations, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and start again.
+| | |
+|---|---|
+| ![Find jobs](docs/screenshots/real-jobs.png) | ![Job details](docs/screenshots/match-detail.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Open jobs by city, category, type and source](docs/screenshots/dashboard-jobs.png) |
+| ![Natural-language search](docs/screenshots/job-search.png) | ![Skill gaps](docs/screenshots/skill-gaps.png) |
+| ![Score breakdown and evidence](docs/screenshots/match-evidence.png) | ![Resume and profile](docs/screenshots/profile.png) |
+| ![AI settings](docs/screenshots/settings.png) | ![Job sources](docs/screenshots/job-sources.png) |
+| ![Landing page](docs/screenshots/landing.png) | ![Forgotten password](docs/screenshots/forgot-password.png) |
 
-## Architecture
+The end-to-end tests take the screenshots with real jobs and a fictional resume.
+
+## 2. Architecture
 
 ```mermaid
 flowchart LR
@@ -86,8 +65,9 @@ flowchart LR
     parser --> files[(Resume files)]
     semantic --> index[(Vector index)]
     worker["Worker or cron job<br/>job synchronisation"] --> db
-    worker --> board{{"Job board APIs"}}
+    worker --> board{{"Employer boards<br/>and job board APIs"}}
     services -. live search .-> board
+    services -. optional .-> mail{{"Resend<br/>email"}}
     explain -. optional .-> llm{{"Gemini or another<br/>LangChain provider"}}
 ```
 
@@ -107,6 +87,7 @@ cookie, so page scripts cannot read it.
 | Retrieval | Sentence Transformers (`all-MiniLM-L6-v2`) through LangChain, FAISS, own BM25 implementation |
 | LLM | LangChain `init_chat_model`; Gemini by default |
 | Data | PostgreSQL; SQLite for development without Docker |
+| Email | Resend over HTTPS, optional |
 | Quality | pytest, Ruff, mypy, Vitest, Testing Library, ESLint, Playwright, GitHub Actions |
 
 ### Repository layout
@@ -118,12 +99,12 @@ backend/
   app/rag/           embeddings, vector and keyword index, fusion, ranking, pipeline
   app/llm/           provider-independent LLM client
   app/resume/        file parsing and information extraction
-  app/jobs/          providers, synchronisation, normalisation, deduplication, freshness
+  app/jobs/          providers, employer directory, synchronisation, eligibility, freshness
   app/worker.py      scheduled synchronisation
   app/repositories/  database queries
   app/models/        database tables
   alembic/           migrations
-  data/              synthetic demo jobs
+  data/              directory of employer boards
   tests/             unit and integration tests
 frontend/
   src/app/           pages
@@ -132,34 +113,80 @@ frontend/
   e2e/               browser tests
 ```
 
-## Real job discovery
+## 3. Features
 
-```mermaid
-flowchart LR
-    fetch["Fetch<br/>pages, retries, rate limits"] --> clean["Normalise<br/>place, level, skills, pay"]
-    clean --> merge["Deduplicate<br/>across sources"]
-    merge --> store[(Database)]
-    store --> fresh["Freshness<br/>close, expire, hide"]
-    store --> index["Index<br/>new and changed jobs only"]
-    index --> use["Search and<br/>recommendations"]
+- **Direct employer jobs:** vacancies from 100 checked employer boards, with links to the employer's own page.
+- **India first:** jobs in India and remote jobs that are open to India come first. If a listing does not say who may
+  apply, it is labelled so and not presented as suitable.
+- **Early career:** internships, graduate programmes, entry level and junior jobs have their own filters, and a strict mode
+  leaves out jobs above your level.
+- **Resume parsing:** PDF and DOCX. Jobs, internships, research and academic projects are kept apart, and only jobs count as
+  years of experience. Each section shows how reliably it was read, and you can correct everything.
+- **Recommendations:** a transparent score, and separately listed reasons for the order.
+- **Match analysis:** requirements next to your skills, score breakdown, resume lines next to the job lines they
+  resemble, explanation and suggestions.
+- **Skill gaps:** missing skills over all your recommendations, ordered by how much each would raise your scores.
+- **Natural-language search:** "Data analyst fresher jobs in Hyderabad" becomes a search plus filters. The interface shows how
+  the query was understood and says so when it had to drop a condition.
+- **Provenance:** every job names its source and type, publication and verification dates, and every place where it is listed.
+- **Accounts:** email confirmation, password reset, and account deletion that removes all data.
+- **Own jobs:** CSV upload and a form for jobs that no source has. Only you see them.
+- **Source management:** administrators see the state, counts and errors of each source, and check, add or switch off employers.
+
+There is no sample or demo data. While no job has been synchronised, the application says so.
+
+## 4. Direct employer integration
+
+Many employers publish their vacancies through an applicant tracking system (ATS) that offers a **public, documented API**
+for each company's board. JobMatch AI reads these boards. Nothing is scraped, and no private endpoint is used.
+
+[`backend/data/company_boards.json`](backend/data/company_boards.json) is the starting directory: 100 boards of employers that
+hire in India (for example Paytm, Swiggy, Razorpay, Stripe and Rubrik) and 21 employers on a watch list, such as TCS, Infosys and
+Google. The latter have no supported public API, so only their careers page is linked. No board identifier is guessed: a board is
+read only after it has answered with that company's jobs.
+
+```bash
+python -m app.cli companies list
+python -m app.cli companies verify
+python -m app.cli companies add --company "Example" --ats greenhouse --identifier example --careers-url https://example.com/careers
 ```
 
-### Providers
+Administrators can do the same under **Job sources**. Only jobs that are in India, or remote and possibly open to India, are imported.
 
-| Provider | Status | Coverage | Interval | Needs |
-|---|---|---|---|---|
-| [Arbeitnow](https://www.arbeitnow.com) | Operational | Mostly Germany and Europe, UK | 6 h | nothing |
-| [Himalayas](https://himalayas.app) | Operational, with live search | Remote jobs, by country (`JOB_SYNC_COUNTRIES`) | 6 h | nothing |
-| [Jobicy](https://jobicy.com) | Operational | Remote jobs worldwide | 6 h | nothing |
-| [Remotive](https://remotive.com) | Operational | Remote jobs worldwide, small public feed | 8 h | nothing |
-| [Adzuna](https://developer.adzuna.com) | **Awaiting credentials** | Many countries, including India | 12 h | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` |
-| [Jooble](https://jooble.org/api/about) | **Awaiting credentials** | One country per key | 12 h | `JOOBLE_API_KEY` |
+Every source belongs to one class:
 
-"Operational" means tested against the live API on 26 December 2026. The Adzuna and Jooble integrations follow the
-official documentation and are tested with simulated responses only. They have **not** been run with real credentials.
+| Class | Meaning | Shown as |
+|---|---|---|
+| `DIRECT_EMPLOYER` | From the employer's board, and the link leads to the employer's own domain | Direct employer |
+| `ATS_EMPLOYER` | From the employer's board, on a page hosted by the ATS | Direct employer |
+| `JOB_AGGREGATOR` | From a third-party job board, even if it forwards to the employer | Job board |
 
-Only documented public APIs are used, never scraped pages. LinkedIn, Indeed and Glassdoor are not included, because they
-offer no open job search API that this application could use.
+If a job is found both ways, the employer's version wins: its text, dates and link replace the copy, and the job board stays
+listed as a further source. The application link is the employer's application page, else the employer's job page, else the job board's
+link. Links are never constructed. Only `http` and `https` addresses are stored and shown.
+
+**Applying:** "Apply" opens the original page in a new tab. The job page says whether it belongs to the employer or to a third party,
+and that you may have to register there. JobMatch AI never submits an application and never sends your resume to anybody.
+
+## 5. Job aggregators
+
+| Source | Tested against the live service | Coverage | Needs |
+|---|---|---|---|
+| [Himalayas](https://himalayas.app) | Yes, with live search | Remote jobs by country, India by default | nothing |
+| [Jobicy](https://jobicy.com) | Yes | Remote jobs worldwide | nothing |
+| [Remotive](https://remotive.com) | Yes | Remote jobs worldwide, small public feed | nothing |
+| [Arbeitnow](https://www.arbeitnow.com) | Yes | Mostly Germany and Europe | nothing |
+| [Adzuna](https://developer.adzuna.com) | **No, needs credentials** | Many countries, including India | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` |
+| [Jooble](https://jooble.org/api/about) | **No, needs credentials** | One country per key | `JOOBLE_API_KEY` |
+
+Adzuna and Jooble follow the official documentation and are tested with simulated responses only.
+
+**Adzuna for India:** register at <https://developer.adzuna.com>, create an application, and set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
+`JOB_SYNC_COUNTRIES=IN` (the default) queries the Indian index.
+**Jooble for India:** request a key on <https://in.jooble.org/api/about>, because a key works for one domain only, and set
+`JOOBLE_API_KEY`. `JOOBLE_DOMAIN=in.jooble.org` and `JOOBLE_LOCATION=India` are the defaults. Restart the backend and the worker.
+
+LinkedIn, Indeed and Glassdoor are not included, because they offer no open job search API that this application could use.
 
 **Read the terms before you publish an instance.** Among other things, Remotive allows only a few requests per day and
 no sign-up wall in front of its jobs, Arbeitnow asks for an agreement for commercial use, Himalayas requires its own
@@ -167,62 +194,67 @@ link for applications, and Adzuna licenses commercial use. The application is bu
 without an account, sources are named and linked, application links stay unchanged, and there are no copies for search
 engines.
 
+## 6. Supported applicant tracking systems
+
+| System | Checked boards | Tested against the live service | Notes |
+|---|---:|---|---|
+| [Greenhouse](https://developers.greenhouse.io/job-board.html) | 51 | Yes | Often links to the employer's own domain |
+| [SmartRecruiters](https://developers.smartrecruiters.com/docs/posting-api) | 21 | Yes | Needs one request per description, so a large board fills over several runs |
+| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) | 15 | Yes | |
+| [Lever](https://github.com/lever/postings-api) | 12 | Yes | The EU host is supported, but no board in the directory uses it |
+| [Workable](https://help.workable.com) | 1 | Yes | |
+
+Recruitee and Personio were examined. Both have public feeds, but no employer with jobs in India was found, so they are not
+integrated. Workday offers no documented public API for vacancies and is left out on purpose. A new system is one class in
+[`providers/ats.py`](backend/app/jobs/providers/ats.py).
+
+"Tested" refers to 29 December 2026. That day, a synchronisation stored about 1,900 open jobs from employer boards and about 3,100 from job
+boards. About 1,650 were in India and 540 remote and open to India. These numbers change every day.
+
 ### Synchronisation
 
-- A **worker** process (`python -m app.worker`) looks every minute for providers that are due. Schedule, lock and log are in
-  the database, so nothing is lost when it restarts, and two processes never synchronise the same provider at once.
+- A **worker** process (`python -m app.worker`) looks every minute for sources that are due. Schedule, lock and log are in
+  the database, so nothing is lost when it restarts, and two processes never synchronise the same source at once.
 - Without a permanent process, let a **cron job** run `python -m app.cli sync --due`, or call
   `POST /api/admin/jobs/sync` with `{"only_due": true}` and the header `X-Sync-Token: <JOB_SYNC_TOKEN>`.
-- Requests have timeouts, a minimum distance and a daily limit per provider. Temporary errors are retried with growing
-  delays, and `Retry-After` is respected. Each provider runs on its own, so that one failure does not stop the others. A
-  failing provider is tried again after 15 minutes, then less and less often.
-- Unchanged listings only get a new verification date. Only new and changed jobs are embedded again.
-- **Search job boards now** on the search page asks providers with a search API directly (10 times per hour and user). Only
-  the search words leave the server, never anything about the user.
+- Requests have timeouts, a minimum distance and a daily limit. Temporary errors are retried with growing delays, and
+  `Retry-After` is respected. One failing source or employer does not stop the others.
+- Only new and changed jobs are embedded, in the background. Searches do not wait for it.
 
-### Normalisation
+### Duplicates and freshness
 
-Location, country, work mode, level, employment type, pay, skills and dates are brought into one form. **Missing values
-stay missing** and are shown as "not stated". A job without a location is not assumed to be remote. When a provider only
-gives the date of the last change, the interface says "Updated" instead of "Posted".
+A listing belongs to a known job if the source and external ID are the same, if the link is the same without tracking
+parameters, or if company, title and place agree **and** the descriptions are similar. Two different vacancies with the
+same title therefore stay apart.
 
-### Duplicates
+Publication, discovery and last verification are separate dates, and impossible dates are discarded. A job is hidden when its expiry date has
+passed, when it is gone from a complete source, or when no source has confirmed it for `JOB_STALE_DAYS`. A failed, empty or
+suspiciously small response never closes jobs. Hidden jobs are deleted after `JOB_RETENTION_DAYS`.
 
-A listing belongs to a known job if one of these applies, in this order:
+The worker also checks a few application links per round, slowly and at most one per site. A link counts as broken only
+after repeated clear errors. The job then stays visible with a warning. Addresses that `robots.txt` excludes are not requested, and a site that
+refuses automated requests is not treated as broken.
 
-1. the same provider and external ID
-2. the same link, ignoring tracking parameters
-3. the same company, title and compatible place, **and** a similar description
+## 7. India-first discovery
 
-The third rule compares the text, so that two different vacancies with the same title stay apart. A merged job keeps a
-reference to every source. If one source closes it, it stays open while another still lists it.
+- **Default:** search and lists start with "India and remote for India". You can choose only workplaces in India, only
+  remote jobs, or anywhere. City and state filters know spellings such as Bangalore and Gurgaon.
+- **Remote eligibility** is one of *worldwide*, *open to India*, *certain countries* or *not stated*. It is read from the listing.
+  "Remote" alone does not say who may apply, so such a job is marked as **not stated** and is ranked behind clear ones.
+- **Experience:** levels are intern, entry, junior, mid, senior and lead. "Early career" leaves out jobs that ask for more than two
+  years, even if they are filed under entry level. **Only recommend jobs at my level** in the profile leaves out other levels and
+  kinds of employment. Jobs that do not state them stay in.
+- **Missing values stay missing** and are shown as "not stated".
 
-### Freshness
+Queries that are understood, for example:
 
-Each job has separate dates for publication, discovery and last verification. A job is hidden when
+> Python developer internship in Bengaluru · Data analyst fresher jobs in Hyderabad · AI engineer entry-level jobs in India ·
+> NLP research internships · Junior backend developer in Pune · Remote machine learning jobs open to India
 
-- its expiry date has passed,
-- the provider says that it is closed, or it is missing from a feed that is known to be complete, or
-- no source has confirmed it for `JOB_STALE_DAYS` (21).
+If the right place has no job for the occupation, the search widens step by step and says so. A support job in Pune is no
+answer to a search for a backend developer in Pune.
 
-A failed, empty or suspiciously small response never closes jobs. Hidden jobs leave search and recommendations at once and
-are deleted after `JOB_RETENTION_DAYS` (30).
-
-### Applying
-
-"Apply" opens the link from the provider, unchanged, in a new tab. Only `http` and `https` addresses are stored and shown.
-JobMatch AI never submits an application or sends your data to the employer.
-
-### Managing sources
-
-```bash
-docker compose exec backend python -m app.cli admin you@example.com
-```
-
-This makes a registered user an administrator, who then sees **Job sources** in the menu. Rights can only be granted on
-the command line. Names of missing settings are shown there, their values never.
-
-## How matching works
+## 8. RAG architecture
 
 1. **Index.** Each job becomes an overview passage (title, category, level, skills) and passages of about 700
    characters from its description. They are embedded and stored in FAISS.
@@ -233,7 +265,17 @@ the command line. Names of missing settings are shown there, their values never.
 4. **Rank.** Each remaining job gets the score described below.
 5. **Explain.** The explanation is built from the comparison and from the retrieved resume and job passages.
 
-### Hybrid retrieval
+### Grounded explanations
+
+The LLM receives the computed comparison and the retrieved passages, and must return structured output, which is
+validated. Quotes that do not occur in the resume or job are removed, and so are strengths that claim a missing skill.
+Timeouts and temporary errors are retried. If the provider still fails, or no key is set, a rule-based explanation is
+shown and labelled as such. AI text is requested only when a user clicks the button, and it is cached.
+
+The settings show the provider, the model and whether AI is available. If the key is missing, they name the variable that the
+operator has to set, never its value.
+
+## 9. Hybrid retrieval
 
 - **Semantic:** cosine similarity between candidate and job passages. A job counts with its best passage.
 - **Keyword:** Okapi BM25 (`k1 = 1.5`, `b = 0.75`), which rewards exact terms such as product names.
@@ -244,11 +286,10 @@ the command line. Names of missing settings are shown there, their values never.
   It uses ranks, because cosine and BM25 values are not comparable. `HYBRID_STRATEGY=weighted` uses a weighted sum of
   min-max normalised scores instead.
 
-Natural-language search uses the same retrieval. Skills, level, employment type, location and "remote" found in the
-query become filters. If nothing passes them, they are relaxed step by step, for example from a city to its country, and
-the interface says so.
+Natural-language search uses the same retrieval. Skills, level, employment type, location and remote work found in the query
+become filters, and job titles that name the occupation rank higher.
 
-### Ranking formula
+## 10. Ranking
 
 ```
 score = 100 × Σ(wᵢ × sᵢ) / Σ(wᵢ)      over the components that apply, with 0 ≤ sᵢ ≤ 1
@@ -268,24 +309,53 @@ score = 100 × Σ(wᵢ × sᵢ) / Σ(wᵢ)      over the components that apply, 
 - "Related" means a comparable tool, for example TensorFlow where PyTorch is asked for. "Matched" includes skills
   that prove another, for example PostgreSQL proves SQL.
 - Cosine similarity is scaled from the model's typical range (0.25 to 0.75 for MiniLM) to 0–1. The range is a
-  heuristic, chosen by looking at the demo catalogue.
+  heuristic, chosen by looking at sample jobs.
 - Change the defaults with `RANKING_WEIGHTS`. Each user can also set personal weights in the settings.
 
 **The score describes fit. It is not a probability of being hired**, and it has not been evaluated against hiring outcomes.
 
-### Grounded explanations
 
-The LLM receives the computed comparison and the retrieved passages, and must return structured output, which is
-validated. Quotes that do not occur in the resume or job are removed, and so are strengths that claim a missing skill.
-Timeouts and temporary errors are retried. If the provider still fails, or no key is set, a rule-based explanation is
-shown and labelled as such. AI text is requested only when a user clicks the button, and it is cached.
+### Order of recommendations
 
-## Database
+The order also considers what matters for a search in India. These points are **added after the score, never mixed into it**, and
+each job lists them separately:
+
+| Priority | Up to | Given for |
+|---|---:|---|
+| India location | 10 | Workplace in India, preferably at a preferred place; less for remote jobs open to India |
+| Level and type | 8 | Your level, and the kinds of employment that you look for |
+| Employer source | 4 | Published by the employer |
+| Freshness | 3 | Recent publication |
+
+Change them with `RANKING_PRIORITIES`. Jobs that cannot be taken from India are not recommended, unless you named their country as a
+preferred location.
+
+## 11. Authentication and account recovery
+
+- Sessions are signed tokens in an HTTP-only cookie. Passwords are hashed and must have at least 8 characters, with letters and
+  digits or symbols.
+- **Forgotten password:** the login page leads to a form that always gives the same answer, whether or not the account exists. The
+  link works once, for 30 minutes. A new password ends all sessions and is confirmed by email.
+- **Email confirmation:** new users get a link, which can be sent again. Everything works without confirming, and accounts from
+  before this feature stay usable.
+- Only hashes of the tokens are stored. In links, the token is behind the `#`, which browsers do not send to servers, so that
+  it does not get into logs. Requests are limited per address and client.
+
+**Sending email** uses [Resend](https://resend.com): create an API key, add and verify your domain there (DNS records), and set
+`RESEND_API_KEY`, `EMAIL_FROM` (an address on that domain) and `APP_BASE_URL`. Delivery with a real key has not been
+tested; requests to Resend are tested with simulated responses.
+
+Without these settings, a **development** server writes each email to `storage/outbox`. Read the last one with
+`docker compose exec backend python -m app.cli outbox`. In **production**, the affected requests fail with a clear configuration error, and
+no link is written anywhere.
+
+## 12. Database schema
 
 ```mermaid
 erDiagram
     users ||--o| candidate_profiles : has
     candidate_profiles ||--o{ candidate_chunks : "is split into"
+    users ||--o{ account_tokens : receives
     users ||--o{ jobs : imports
     users ||--o{ recommendations : receives
     jobs ||--o{ recommendations : "appears in"
@@ -296,6 +366,7 @@ erDiagram
     users { int id PK
             string email UK
             string password_hash
+            datetime email_verified_at
             int token_version
             json ranking_weights }
     candidate_profiles { int id PK
@@ -319,11 +390,16 @@ erDiagram
             datetime source_published_at
             datetime last_verified_at
             bool is_active
-            bool is_demo
+            string source_type "employer, ATS or aggregator"
+            string cities
+            string remote_scope
+            bool india_eligible "null = not stated"
+            string link_status
             string content_hash }
     job_sources { int id PK
             int job_id FK
             string provider
+            string source_type
             string external_id
             datetime last_seen_at
             bool is_active }
@@ -340,17 +416,38 @@ erDiagram
             int user_id FK
             int job_id FK
             float score
+            float rank_score
             json match }
     match_explanations { int id PK
             int user_id FK
             int job_id FK
             string cache_key
             json explanation }
+    company_boards { int id PK
+            string company
+            string ats "null = watch list"
+            string identifier
+            string status
+            bool enabled }
+    account_tokens { int id PK
+            int user_id FK
+            string purpose
+            string token_hash UK
+            datetime expires_at
+            datetime used_at }
 ```
 
-Jobs with an owner are visible to that user only. `provider_states` and `sync_runs` hold the schedule and the log. Migrations run when the backend starts.
+Jobs with an owner are visible to that user only. `provider_states` and `sync_runs` hold the schedule and the log. Migrations run
+when the backend starts.
 
-## API
+**Upgrading:** migration `0003` adds the employer directory, eligibility, provenance and account tokens, and deletes the synthetic
+demo jobs of earlier versions with their recommendations. Real jobs, users, profiles and resumes are kept. Make a backup first:
+
+```bash
+docker compose exec -T db pg_dump -U jobmatch -Fc jobmatch > jobmatch.dump
+```
+
+## 13. API
 
 Interactive documentation: `/api/docs`. All paths start with `/api`. Reading and searching jobs works
 without an account. The rest needs the session cookie or an `Authorization: Bearer` token, and `/admin` an administrator.
@@ -359,6 +456,10 @@ without an account. The rest needs the session cookie or an `Authorization: Bear
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Create, start and end sessions |
 | `GET /auth/me` | Current user |
+| `POST /auth/forgot-password` | Email a reset link. The answer is the same for unknown addresses. |
+| `GET /auth/verify-reset-token` | Check a link; the token is sent in the header `X-Reset-Token` |
+| `POST /auth/reset-password` | Set a new password and end all sessions |
+| `POST /auth/verify-email`, `/auth/resend-verification` | Confirm the address; send the link again |
 | `PUT /account`, `POST /account/password`, `POST /account/delete` | Manage the account |
 | `GET, PUT /account/settings` | Ranking weights and AI explanations |
 | `POST /resume/upload` | Upload and parse a PDF or DOCX |
@@ -369,9 +470,12 @@ without an account. The rest needs the session cookie or an `Authorization: Bear
 | `GET /jobs/facets` | Values for the filters |
 | `POST /jobs/search` | Natural-language search |
 | `POST /jobs/search/live` | Search the job boards directly and store the results |
-| `GET /jobs/sources`, `/jobs/sync/status`, `/jobs/statistics` | Sources, last synchronisation, numbers of real jobs |
+| `GET /jobs/sources`, `/jobs/sync/status`, `/jobs/statistics` | Sources, last synchronisation, numbers from the database |
+| `GET /jobs/companies` | Employer directory |
 | `POST /jobs/ingest` | Import from CSV |
 | `GET /admin/jobs/providers`, `PUT /admin/jobs/providers/{key}` | State of each provider; switch it on or off |
+| `GET, POST /admin/jobs/companies`, `PUT /admin/jobs/companies/{id}` | Employer boards: list, add after a check, switch on or off |
+| `POST /admin/jobs/companies/{id}/verify` | Check a board now |
 | `POST /admin/jobs/sync` | Start a synchronisation (also with `X-Sync-Token`) |
 | `GET /admin/jobs/sync/logs` | Log with counts and errors |
 | `POST /recommendations/generate` | Compute recommendations |
@@ -383,9 +487,41 @@ without an account. The rest needs the session cookie or an `Authorization: Bear
 
 Errors have the form `{"detail": "...", "code": "..."}`, plus `errors` with field names for invalid input.
 
-## Local development
+## 14. Environment variables
 
-Needs Python 3.11 to 3.13 and Node.js 22.
+All settings are environment variables, documented in [.env.example](.env.example). Copy it to `.env`, which Git ignores.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ENVIRONMENT` | `development` | `production` requires `JWT_SECRET`, and password reset needs an email provider |
+| `JWT_SECRET` | random per start | Signs sessions. Required in production. |
+| `DATABASE_URL` | SQLite file | PostgreSQL connection |
+| `APP_BASE_URL` | `http://localhost:3000` | Address of the frontend, for links in emails |
+| `RESEND_API_KEY`, `EMAIL_FROM` | none | Send account emails |
+| `GEMINI_API_KEY` | none | Enables AI explanations |
+| `LLM_PROVIDER`, `LLM_MODEL` | `google_genai`, `gemini-3.8-flash` | Any LangChain chat provider. Others need their integration package and key variable. |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | none | Enable Adzuna |
+| `JOOBLE_API_KEY`, `JOOBLE_DOMAIN`, `JOOBLE_LOCATION` | none, `in.jooble.org`, `India` | Enable Jooble |
+| `JOB_SYNC_COUNTRIES` | `IN` | Countries to query at Himalayas and Adzuna |
+| `JOB_SYNC_QUERIES` | technical roles, including early career | What to query at Himalayas, Adzuna and Jooble |
+| `JOB_SYNC_MAX_PAGES` | 3 | Pages per query or feed |
+| `JOB_STALE_DAYS`, `JOB_RETENTION_DAYS` | 21, 30 | When to hide and when to delete jobs |
+| `JOB_LINK_CHECKS_ENABLED` | `true` | Check application links slowly |
+| `JOB_SYNC_TOKEN` | none | Lets an external scheduler start synchronisations |
+| `RANKING_WEIGHTS`, `RANKING_PRIORITIES` | see [Ranking](#10-ranking) | JSON overrides |
+| `EMBEDDING_PROVIDER` | `sentence-transformers` | `hashing` needs no model and little memory, but only matches words |
+| `MIN_RECOMMENDATION_SCORE` | 50 | Jobs with a lower score are not recommended |
+| `BACKEND_URL` | `http://localhost:8000` | Where the frontend forwards `/api`. **Read at build time.** |
+
+## 15. Docker and local setup
+
+`docker compose up --build` starts PostgreSQL, the API, the worker and the frontend. To become an administrator, register, then run
+
+```bash
+docker compose exec backend python -m app.cli admin you@example.com
+```
+
+Without Docker, you need Python 3.11 to 3.13 and Node.js 22.
 
 **Backend**, on <http://localhost:8000>:
 
@@ -408,31 +544,10 @@ npm install
 npm run dev
 ```
 
-**Command line** (in `backend`): `python -m app.cli sync` (`--due`, `--provider remotive`), `admin EMAIL`
-(`--revoke`), `seed`, `ingest jobs.csv`, `reindex`. For continuous synchronisation, run `python -m app.worker`.
+**Command line** (in `backend`): `python -m app.cli sync` (`--due`, `--provider greenhouse`), `companies`, `admin EMAIL`
+(`--revoke`), `outbox`, `ingest jobs.csv`, `reindex`. For continuous synchronisation, run `python -m app.worker`.
 
-### Configuration
-
-All settings are environment variables, documented in [.env.example](.env.example). The most important:
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `JWT_SECRET` | random per start | Signs sessions. Required in production. |
-| `DATABASE_URL` | SQLite file | PostgreSQL connection |
-| `GEMINI_API_KEY` | none | Enables AI explanations |
-| `LLM_PROVIDER`, `LLM_MODEL` | `google_genai`, `gemini-3.8-flash` | Any LangChain chat provider. Others need their integration package and key variable. |
-| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | none | Enable Adzuna |
-| `JOOBLE_API_KEY`, `JOOBLE_DOMAIN`, `JOOBLE_LOCATION` | none, `in.jooble.org`, `India` | Enable Jooble. The key belongs to one domain. |
-| `JOB_SYNC_COUNTRIES` | `IN` | Countries to query at Himalayas and Adzuna |
-| `JOB_SYNC_QUERIES` | eight technical roles | What to query at Himalayas, Adzuna and Jooble |
-| `JOB_SYNC_MAX_PAGES` | 3 | Pages per query or feed |
-| `JOB_STALE_DAYS`, `JOB_RETENTION_DAYS` | 21, 30 | When to hide and when to delete jobs |
-| `JOB_SYNC_TOKEN` | none | Lets an external scheduler start synchronisations |
-| `EMBEDDING_PROVIDER` | `sentence-transformers` | `hashing` needs no model and little memory, but only matches words |
-| `MIN_RECOMMENDATION_SCORE` | 50 | Jobs with a lower score are not recommended |
-| `BACKEND_URL` | `http://localhost:8000` | Where the frontend forwards `/api`. **Read at build time.** |
-
-## Tests
+## 16. Testing
 
 ```bash
 # backend
@@ -446,53 +561,60 @@ npm run e2e               # needs the running application; first: npx playwright
 ```
 
 Set `TEST_DATABASE_URL` to an **empty, disposable** PostgreSQL database to run the integration tests there. They delete its
-contents. The tests cover missing and damaged files, empty catalogues, missing keys, and database and LLM failures.
-CI runs everything, including the browser tests against the Docker setup.
+contents. Test jobs exist only in test databases, or as private jobs of the temporary user of a browser test.
 
-No test contacts a job board. To check the real APIs, with one small request each:
+The browser tests also follow the emailed links if they may read the development outbox:
+`E2E_OUTBOX_COMMAND="docker compose exec -T backend python -m app.cli outbox"`. CI runs everything, including the browser tests against
+the Docker setup.
 
-```bash
-LIVE_PROVIDER_TESTS=1 pytest tests/live
-```
+No test contacts a job board. To check the real APIs, with small requests: `LIVE_PROVIDER_TESTS=1 pytest tests/live`
 
-## Deployment
+## 17. Deployment
 
 These are instructions; no public instance is maintained.
 
 **Backend on Render.** Create a Blueprint from this repository. [render.yaml](render.yaml) defines the API, a PostgreSQL
-database, a cron job for the synchronisation and a disk for resumes and the index, on paid plans. Enter `CORS_ORIGINS` (your frontend URL) and optionally
-`GEMINI_API_KEY` and the job board credentials.
+database, a cron job for the synchronisation and a disk for resumes and the index, on paid plans. Enter `CORS_ORIGINS` and
+`APP_BASE_URL` (both your frontend URL), `RESEND_API_KEY`, `EMAIL_FROM`, and optionally `GEMINI_API_KEY` and the job board credentials.
 
 **Backend on Railway.** Create a service with the root directory `backend`; the Dockerfile is detected. Add a PostgreSQL
-database and a volume at `/data`. Set `DATABASE_URL`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `JWT_SECRET` and
-`CORS_ORIGINS`. Add a second service from the same directory with the start command `python -m app.worker` and the same
-variables.
+database and a volume at `/data`. Set `DATABASE_URL`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `JWT_SECRET`,
+`CORS_ORIGINS`, `APP_BASE_URL`, `RESEND_API_KEY` and `EMAIL_FROM`. Add a second service from the same directory with the start command
+`python -m app.worker` and the same variables.
 
 **Frontend on Vercel.** Import the repository with the root directory `frontend` and set `BACKEND_URL` to the public URL
 of the backend. Redeploy after changing it.
 
-Run one backend instance with one worker, because the vector index and the login limiter live in its memory.
+Run one backend instance with one worker, because the vector index and the rate limits live in its memory.
 
-## Known limitations
+## 18. Security and privacy
 
-- Resume parsing uses rules for English resumes with common section headings. Scanned PDFs are rejected with an
-  explanation, since there is no OCR. Unusual layouts need manual correction.
+- Resumes, profiles and imported jobs are visible to their owner only. Deleting the account deletes them.
+- Uploads are limited in size and checked by content, not only by name.
+- Secrets come from the environment. The interface shows the names of missing settings, never values.
+- The AI provider gets the profile and the job only when a user asks for an explanation, without name, email or phone number.
+- Job sources get search words at most, never anything about a user.
+- Emails, tokens, passwords and resume texts are not logged, and errors do not reveal internals.
+
+## 19. Known limitations
+
+- Direct coverage is limited to employers with a supported public board. Large Indian IT companies and public institutions
+  mostly have none, so they are only linked.
+- Resume parsing uses rules for English resumes. Scanned PDFs are rejected with an explanation, since there is no OCR.
+  Unusual layouts need manual correction.
+- Place, level, eligibility and skills are read from text by rules when a source does not state them, and can be wrong.
 - Skills are recognised from a built-in list focused on technology and data jobs. Other skills can be entered by
-  hand and match only by name.
-- The default embedding model is made for English.
-- Ranking weights and similarity ranges are reasoned defaults. There is no labelled data set, so no accuracy figures are given.
+  hand and match only by name. The default embedding model is made for English.
+- Ranking weights, priorities and similarity ranges are reasoned defaults. There is no labelled data set, so no accuracy figures are given.
 - The index is exact and in memory, for one process. This suits thousands of jobs, not millions.
-- Emails are not verified, and there is no password reset.
-- Without Adzuna or Jooble, most jobs are in Europe or remote. On-site jobs in India need one of the two.
-- Live search covers Himalayas only until Adzuna or Jooble is configured.
 - Himalayas asks for a free Himalayas account before you can apply there.
-- Jobicy and some other sources only publish recent listings, so older vacancies are missing.
-- Country, level and skills are read from text by rules when a provider does not state them, and can be wrong.
+- Adzuna, Jooble, Resend and the AI provider have not been tested with real credentials.
 - The provider terms were read in December 2026 and may change.
 
-## Possible improvements
+## 20. Possible improvements
 
+- More systems with public feeds, such as Recruitee and Personio, once employers in India use them
 - Learn ranking weights from user feedback, and evaluate them on labelled matches
 - Multilingual embeddings and OCR
-- `pgvector` for several backend instances, and background jobs for large imports
-- Password reset, email verification and notifications about new matching jobs
+- `pgvector` for several backend instances
+- Notifications about new matching jobs
