@@ -1,7 +1,7 @@
 """Normalised exchange format between job providers and the catalogue."""
 
 import ipaddress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -11,6 +11,10 @@ from app.utils.levels import EmploymentType, ExperienceLevel, RemoteStatus
 
 SalaryPeriod = Literal["hour", "day", "week", "month", "year"]
 Trigger = Literal["schedule", "manual", "search"]
+# DIRECT_EMPLOYER  from the employer's board; the vacancy page is on the employer's website
+# ATS_EMPLOYER     from the employer's board, hosted by its applicant tracking system
+# JOB_AGGREGATOR   from a job board, even if its link leads on to the employer
+SourceType = Literal["DIRECT_EMPLOYER", "ATS_EMPLOYER", "JOB_AGGREGATOR"]
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -68,6 +72,11 @@ class ProviderJob(BaseModel):
     # True when the provider only publishes when the listing was last changed.
     date_is_update: bool = False
     expires_at: datetime | None = None
+    source_type: SourceType = "JOB_AGGREGATOR"
+    ats_provider: str | None = None
+    board: str | None = None
+    careers_url: str | None = None
+    department: Annotated[str, StringConstraints(max_length=200)] | None = None
 
     @field_validator("*", mode="before")
     @classmethod
@@ -86,6 +95,14 @@ class ProviderJob(BaseModel):
         if value is None:
             return None
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+    @field_validator("published_at")
+    @classmethod
+    def _plausible_date(cls, value: datetime | None) -> datetime | None:
+        # A date in the future or before online job boards is a mistake, so it is unknown.
+        if value is None or value.year < 2005 or value > datetime.now(UTC) + timedelta(days=1):
+            return None
+        return value
 
 
 class ProviderQuery(BaseModel):

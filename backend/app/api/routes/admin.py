@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import (
     DbDep,
@@ -10,9 +11,14 @@ from app.api.deps import (
     get_admin,
     get_sync_caller,
 )
+from app.core.errors import NotFoundError
+from app.jobs import directory
 from app.jobs.scheduler import run_selected
+from app.models import CompanyBoard
 from app.repositories import catalogue
 from app.schemas.catalogue import (
+    CompanyBoardCreate,
+    CompanyBoardInfo,
     ProviderAdminInfo,
     ProviderUpdate,
     SyncAccepted,
@@ -38,6 +44,43 @@ def update_provider(
     """Enable or disable a provider. Jobs that were already imported stay."""
     catalogue_service.set_enabled(db, settings, key, data.enabled)
     return catalogue_service.list_providers(db, settings)
+
+
+@router.get("/companies", dependencies=[Depends(get_admin)])
+def list_companies(db: DbDep) -> list[CompanyBoardInfo]:
+    """The company directory with the state of every board."""
+    return [CompanyBoardInfo.model_validate(board) for board in catalogue.list_boards(db)]
+
+
+@router.post("/companies", status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin)])
+def add_company(data: CompanyBoardCreate, db: DbDep, settings: SettingsDep) -> CompanyBoardInfo:
+    """Add an employer. The board is checked first; an unknown identifier is refused."""
+    return CompanyBoardInfo.model_validate(directory.add(db, settings, **data.model_dump()))
+
+
+@router.put("/companies/{board_id}", dependencies=[Depends(get_admin)])
+def update_company(board_id: int, data: ProviderUpdate, db: DbDep) -> CompanyBoardInfo:
+    """Include or skip an employer. Jobs that were already imported stay."""
+    return CompanyBoardInfo.model_validate(_board(db, board_id, enabled=data.enabled))
+
+
+@router.post("/companies/{board_id}/verify", dependencies=[Depends(get_admin)])
+def verify_company(board_id: int, db: DbDep, settings: SettingsDep) -> CompanyBoardInfo:
+    """Ask the applicant tracking system whether the board still exists."""
+    board = _board(db, board_id)
+    directory.verify(settings, board)
+    db.commit()
+    return CompanyBoardInfo.model_validate(board)
+
+
+def _board(db: Session, board_id: int, enabled: bool | None = None) -> CompanyBoard:
+    board = db.get(CompanyBoard, board_id)
+    if board is None or board.ats is None:
+        raise NotFoundError("This employer has no job board in the directory.")
+    if enabled is not None:
+        board.enabled = enabled
+        db.commit()
+    return board
 
 
 @router.post("/sync", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(get_sync_caller)])

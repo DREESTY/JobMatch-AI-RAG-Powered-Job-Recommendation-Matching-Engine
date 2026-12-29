@@ -48,6 +48,8 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     # Granted on the server with `python -m app.cli admin EMAIL`; never through the API.
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Null until the address is confirmed. Accounts work either way.
+    email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     ai_explanations_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # Per-user override of RANKING_WEIGHTS; null means "use the server defaults".
     ranking_weights: Mapped[dict[str, float] | None] = mapped_column(JSON(none_as_null=True))
@@ -56,6 +58,27 @@ class User(Base):
     profile: Mapped["CandidateProfile | None"] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
+
+
+class AccountToken(Base):
+    """A single-use link that was sent by email. Only the hash of its token is stored."""
+
+    __tablename__ = "account_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # The address it was sent to. A changed address makes the link worthless.
+    email: Mapped[str] = mapped_column(String(254))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class CandidateProfile(Base):
@@ -76,6 +99,12 @@ class CandidateProfile(Base):
     preferred_roles: Mapped[list[str]] = mapped_column(JSON, default=list)
     preferred_locations: Mapped[list[str]] = mapped_column(JSON, default=list)
     open_to_remote: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Kinds of employment the candidate wants; empty means any.
+    preferred_job_types: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Recommend only jobs whose stated experience fits.
+    strict_experience: Mapped[bool] = mapped_column(Boolean, default=False)
+    # How reliable each extracted section is, until the user saves the profile.
+    extraction_confidence: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     # Changes whenever matching-relevant content changes; used to detect stale results.
     content_hash: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
@@ -121,7 +150,14 @@ class Job(Base):
     location: Mapped[str | None] = mapped_column(String(200))
     # Countries open to candidates, separated by ", ".
     country: Mapped[str | None] = mapped_column(Text)
+    # Indian cities and states that the location names, separated by ", ".
+    cities: Mapped[str | None] = mapped_column(Text)
+    states: Mapped[str | None] = mapped_column(Text)
     remote_status: Mapped[str | None] = mapped_column(String(10), index=True)
+    # Who a remote job is open to; see app.jobs.eligibility.
+    remote_scope: Mapped[str | None] = mapped_column(String(10))
+    # Whether people in India can take the job. Null: the listing does not say.
+    india_eligible: Mapped[bool | None] = mapped_column(Boolean, index=True)
     category: Mapped[str] = mapped_column(String(60), index=True)
     description: Mapped[str] = mapped_column(Text)
     required_skills: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -132,6 +168,8 @@ class Job(Base):
     education_level: Mapped[str] = mapped_column(String(20), default="none")
     education_requirement: Mapped[str] = mapped_column(String(300), default="")
     employment_type: Mapped[str | None] = mapped_column(String(20), index=True)
+    is_graduate_program: Mapped[bool] = mapped_column(Boolean, default=False)
+    department: Mapped[str | None] = mapped_column(String(200))
     # Pay as stated by the source, never estimated. Some sources only publish free text.
     salary_min: Mapped[float | None] = mapped_column(Float)
     salary_max: Mapped[float | None] = mapped_column(Float)
@@ -143,6 +181,10 @@ class Job(Base):
 
     # Where the job comes from. For provider jobs these mirror the primary JobSource.
     source_name: Mapped[str] = mapped_column(String(40), index=True)
+    # DIRECT_EMPLOYER, ATS_EMPLOYER or JOB_AGGREGATOR. Null for jobs that a user added.
+    source_type: Mapped[str | None] = mapped_column(String(20), index=True)
+    ats_provider: Mapped[str | None] = mapped_column(String(30))
+    employer_careers_url: Mapped[str | None] = mapped_column(String(2000))
     external_job_id: Mapped[str | None] = mapped_column(String(255))
     source_url: Mapped[str | None] = mapped_column(String(2000))
     original_application_url: Mapped[str | None] = mapped_column(String(2000))
@@ -158,7 +200,12 @@ class Job(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     inactive_reason: Mapped[str | None] = mapped_column(String(20))
     inactive_since: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # "broken" after repeated 404 answers, "ok" after a good one; null if never checked.
+    link_status: Mapped[str | None] = mapped_column(String(10))
+    link_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    link_failures: Mapped[int] = mapped_column(Integer, default=0)
+    # Version of the derivation rules that filled place, eligibility and level.
+    rules_version: Mapped[int] = mapped_column(Integer, default=0)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     # Normalised company and title, to find the same vacancy at another source.
     dedupe_key: Mapped[str | None] = mapped_column(String(64), index=True)
@@ -178,6 +225,18 @@ class Job(Base):
     def countries(self) -> list[str]:
         return self.country.split(", ") if self.country else []
 
+    @property
+    def city_names(self) -> list[str]:
+        return self.cities.split(", ") if self.cities else []
+
+    @property
+    def is_direct(self) -> bool:
+        return is_employer_source(self.source_type)
+
+
+def is_employer_source(source_type: str | None) -> bool:
+    return source_type in {"DIRECT_EMPLOYER", "ATS_EMPLOYER"}
+
 
 class JobSource(Base):
     """One listing of a job at a provider. A job found at several providers has several."""
@@ -190,6 +249,10 @@ class JobSource(Base):
     provider: Mapped[str] = mapped_column(String(30))
     external_id: Mapped[str] = mapped_column(String(255))
     source_name: Mapped[str] = mapped_column(String(40))
+    source_type: Mapped[str] = mapped_column(String(20), default="JOB_AGGREGATOR")
+    # Identifier of the company board that lists it; null for aggregators.
+    board: Mapped[str | None] = mapped_column(String(100), index=True)
+    careers_url: Mapped[str | None] = mapped_column(String(2000))
     source_url: Mapped[str] = mapped_column(String(2000))
     application_url: Mapped[str] = mapped_column(String(2000))
     # The application URL without tracking parameters.
@@ -207,6 +270,31 @@ class JobSource(Base):
     inactive_reason: Mapped[str | None] = mapped_column(String(20))
 
     job: Mapped[Job] = relationship(back_populates="sources")
+
+
+class CompanyBoard(Base):
+    """An employer in the directory, with the public job board of its ATS if it has one."""
+
+    __tablename__ = "company_boards"
+    __table_args__ = (UniqueConstraint("ats", "identifier"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company: Mapped[str] = mapped_column(String(200), unique=True)
+    careers_url: Mapped[str] = mapped_column(String(2000))
+    # Both null for employers on the watchlist, which have no supported public board.
+    ats: Mapped[str | None] = mapped_column(String(30))
+    identifier: Mapped[str | None] = mapped_column(String(100))
+    sector: Mapped[str] = mapped_column(String(60), default="")
+    note: Mapped[str] = mapped_column(String(300), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # unverified, active, not_found, failing or watchlist
+    status: Mapped[str] = mapped_column(String(20), default="unverified")
+    error: Mapped[str | None] = mapped_column(String(300))
+    # Published vacancies on the board, and those of them relevant to this catalogue.
+    published_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    relevant_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class ProviderState(Base):
@@ -257,6 +345,8 @@ class Recommendation(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
     score: Mapped[float] = mapped_column(Float)
+    # The match score plus the priority points that decide the order.
+    rank_score: Mapped[float] = mapped_column(Float)
     # Serialised app.schemas.matching.MatchResult
     match: Mapped[dict[str, Any]] = mapped_column(JSON)
     # Fingerprint of the profile, weights and job set the run was computed from.

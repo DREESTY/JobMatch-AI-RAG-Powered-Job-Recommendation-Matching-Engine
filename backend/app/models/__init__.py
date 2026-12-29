@@ -1,6 +1,8 @@
 from app.models.entities import (
+    AccountToken,
     CandidateChunk,
     CandidateProfile,
+    CompanyBoard,
     Job,
     JobSource,
     MatchExplanation,
@@ -8,12 +10,15 @@ from app.models.entities import (
     Recommendation,
     SyncRun,
     User,
+    is_employer_source,
     utcnow,
 )
 
 __all__ = [
+    "AccountToken",
     "CandidateChunk",
     "CandidateProfile",
+    "CompanyBoard",
     "Job",
     "JobSource",
     "MatchExplanation",
@@ -21,5 +26,6 @@ __all__ = [
     "Recommendation",
     "SyncRun",
     "User",
+    "is_employer_source",
     "utcnow",
 ]

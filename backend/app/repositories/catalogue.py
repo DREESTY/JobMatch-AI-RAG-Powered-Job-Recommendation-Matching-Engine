@@ -1,4 +1,4 @@
-"""Queries about the shared catalogue of real jobs and its synchronisation."""
+"""Queries about the shared catalogue of jobs and its synchronisation."""
 
 from collections import Counter
 from datetime import datetime, timedelta
@@ -7,20 +7,16 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from app.jobs.freshness import currently_open
-from app.models import Job, JobSource, ProviderState, SyncRun
+from app.models import CompanyBoard, Job, JobSource, ProviderState, SyncRun
 
 
-def _real_and_open(now: datetime) -> list[ColumnElement[bool]]:
-    return [Job.owner_id.is_(None), Job.is_demo.is_(False), currently_open(now)]
+def _shared_and_open(now: datetime) -> list[ColumnElement[bool]]:
+    return [Job.owner_id.is_(None), currently_open(now)]
 
 
 def count_open(db: Session, now: datetime, *extra: ColumnElement[bool]) -> int:
-    query = select(func.count()).select_from(Job).where(*_real_and_open(now), *extra)
+    query = select(func.count()).select_from(Job).where(*_shared_and_open(now), *extra)
     return db.scalar(query) or 0
-
-
-def count_demo(db: Session) -> int:
-    return db.scalar(select(func.count()).select_from(Job).where(Job.is_demo.is_(True))) or 0
 
 
 def count_new(db: Session, now: datetime, days: int) -> int:
@@ -28,14 +24,14 @@ def count_new(db: Session, now: datetime, days: int) -> int:
 
 
 def count_by_category(db: Session, now: datetime) -> Counter[str]:
-    query = select(Job.category, func.count()).where(*_real_and_open(now)).group_by(Job.category)
+    query = select(Job.category, func.count()).where(*_shared_and_open(now)).group_by(Job.category)
     return Counter({row[0]: row[1] for row in db.execute(query)})
 
 
 def count_by_country(db: Session, now: datetime) -> Counter[str]:
     query = (
         select(Job.country, Job.location, func.count())
-        .where(*_real_and_open(now))
+        .where(*_shared_and_open(now))
         .group_by(Job.country, Job.location)
     )
     counts: Counter[str] = Counter()
@@ -47,12 +43,39 @@ def count_by_country(db: Session, now: datetime) -> Counter[str]:
     return counts
 
 
+def count_by_city(db: Session, now: datetime) -> Counter[str]:
+    """Open jobs by Indian city. A job in two cities counts for both."""
+    query = (
+        select(Job.cities, func.count())
+        .where(*_shared_and_open(now), Job.cities.is_not(None))
+        .group_by(Job.cities)
+    )
+    counts: Counter[str] = Counter()
+    for cities, count in db.execute(query):
+        for city in (cities or "").split(", "):
+            counts[city] += count
+    return counts
+
+
+def count_by_employment_type(db: Session, now: datetime) -> Counter[str]:
+    query = (
+        select(Job.employment_type, func.count())
+        .where(*_shared_and_open(now))
+        .group_by(Job.employment_type)
+    )
+    return Counter({row[0] or "not_stated": row[1] for row in db.execute(query)})
+
+
+def list_boards(db: Session) -> list[CompanyBoard]:
+    return list(db.scalars(select(CompanyBoard).order_by(func.lower(CompanyBoard.company))))
+
+
 def count_by_provider(db: Session, now: datetime) -> dict[str, int]:
     """Open jobs by provider. A job found at two providers counts for both."""
     query = (
         select(JobSource.provider, func.count(func.distinct(JobSource.job_id)))
         .join(JobSource.job)
-        .where(JobSource.is_active.is_(True), *_real_and_open(now))
+        .where(JobSource.is_active.is_(True), *_shared_and_open(now))
         .group_by(JobSource.provider)
     )
     return {row[0]: row[1] for row in db.execute(query)}

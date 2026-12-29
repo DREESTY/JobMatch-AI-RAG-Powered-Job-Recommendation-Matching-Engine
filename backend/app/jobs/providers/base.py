@@ -14,16 +14,18 @@ import httpx
 from pydantic import ValidationError
 
 from app.core.config import Settings
-from app.jobs.schemas import ProviderJob, ProviderQuery
+from app.jobs.schemas import ProviderJob, ProviderQuery, SourceType
 
 logger = logging.getLogger(__name__)
 
-ErrorKind = Literal["timeout", "rate_limited", "auth", "unavailable", "invalid_response"]
+ErrorKind = Literal[
+    "timeout", "rate_limited", "auth", "unavailable", "invalid_response", "not_found"
+]
 ListingStatus = Literal["active", "closed", "unknown"]
 
 _T = TypeVar("_T")
 
-_USER_AGENT = "JobMatchAI/1.0"
+USER_AGENT = "JobMatchAI/1.0"
 _MAX_RESPONSE_BYTES = 40 * 1024 * 1024
 _MAX_WAIT_SECONDS = 60.0
 
@@ -52,6 +54,8 @@ class ProviderInfo:
     supports_search: bool = False
     # A successful fetch returns every open listing, so a missing one was closed.
     complete_feed: bool = False
+    # ATS_EMPLOYER: listings come from the boards of the employers themselves.
+    source_type: SourceType = "JOB_AGGREGATOR"
     # Budget over a rolling day, below the limit of the provider.
     daily_requests: int | None = None
 
@@ -62,6 +66,13 @@ class Page:
 
     jobs: list[ProviderJob] = field(default_factory=list)
     invalid: int = 0
+    # For providers that read one board per employer:
+    board: str | None = None
+    board_complete: bool = False
+    board_error: ProviderError | None = None
+    published: int = 0
+    # Listings that are still published but were not read again.
+    still_open: list[str] = field(default_factory=list)
 
 
 class ProviderClient:
@@ -77,7 +88,7 @@ class ProviderClient:
     ):
         self._http = httpx.Client(
             timeout=settings.job_request_timeout_seconds,
-            headers={"User-Agent": _USER_AGENT, "Accept": "application/json"},
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             follow_redirects=True,
             max_redirects=3,
             transport=transport,
@@ -132,7 +143,7 @@ class ProviderClient:
                 if response.is_success:
                     return self._decode(response)
                 error = _status_error(response.status_code)
-                if error.kind in {"auth", "invalid_response"}:
+                if error.kind in {"auth", "invalid_response", "not_found"}:
                     raise error
                 wait = _retry_after(response)
                 if wait is not None and wait > _MAX_WAIT_SECONDS:
@@ -165,6 +176,8 @@ class ProviderClient:
 def _status_error(status: int) -> ProviderError:
     if status in {401, 403}:
         return ProviderError("auth", f"The provider refused access (HTTP {status}).")
+    if status in {404, 410}:
+        return ProviderError("not_found", f"The address does not exist (HTTP {status}).")
     if status == 429:
         return ProviderError("rate_limited", "The request limit of the provider was reached.")
     if status >= 500 or status == 408:

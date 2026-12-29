@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.jobs.schemas import SourceType
+
 ProviderStatus = Literal[
     "operational",  # the last synchronisation succeeded
     "awaiting_configuration",  # credentials are missing
@@ -14,6 +16,9 @@ ProviderStatus = Literal[
 ]
 
 
+BoardStatus = Literal["unverified", "active", "not_found", "failing", "watchlist"]
+
+
 class JobSourceInfo(BaseModel):
     """Public information about a job provider."""
 
@@ -21,6 +26,7 @@ class JobSourceInfo(BaseModel):
     name: str
     homepage: str
     coverage: str
+    source_type: SourceType
     status: ProviderStatus
     supports_live_search: bool
     active_jobs: int
@@ -40,13 +46,22 @@ class NamedCount(BaseModel):
 
 
 class CatalogueStatistics(BaseModel):
-    """Counts of open, real jobs. Demo jobs are only counted in ``demo_jobs``."""
+    """Counts of open jobs in the shared catalogue."""
 
     active_jobs: int
     new_last_24_hours: int
     new_last_7_days: int
     remote_jobs: int
-    demo_jobs: int
+    in_india_jobs: int = Field(description="Workplace in India")
+    remote_india_jobs: int = Field(description="Remote and stated to be open to people in India")
+    remote_unknown_jobs: int = Field(description="Remote without a statement on who can apply")
+    direct_employer_jobs: int
+    aggregator_jobs: int
+    early_career_jobs: int
+    employers: int = Field(description="Employers whose own job board is read")
+    last_success_at: datetime | None
+    by_city: list[NamedCount]
+    by_employment_type: list[NamedCount]
     by_category: list[NamedCount]
     by_country: list[NamedCount]
     by_source: list[NamedCount]
@@ -128,6 +143,42 @@ class SyncRequest(BaseModel):
         default=None, description="Provider key; all usable providers if omitted"
     )
     only_due: bool = Field(default=False, description="Skip providers that are not due yet")
+
+
+class CompanyInfo(BaseModel):
+    """An employer in the directory, for everyone."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    company: str
+    careers_url: str
+    ats: str | None = Field(description="null if the employer has no supported public board")
+    sector: str
+    note: str
+    status: BoardStatus
+    relevant_jobs: int
+
+
+class CompanyBoardInfo(CompanyInfo):
+    id: int
+    identifier: str | None
+    enabled: bool
+    error: str | None
+    published_jobs: int
+    verified_at: datetime | None
+    last_checked_at: datetime | None
+
+
+class CompanyBoardCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    ats: Annotated[str, StringConstraints(max_length=30)]
+    identifier: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
+    careers_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    sector: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
 
 
 class SyncAccepted(BaseModel):
