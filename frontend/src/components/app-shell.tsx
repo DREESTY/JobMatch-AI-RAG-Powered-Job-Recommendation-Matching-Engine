@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/queries";
 import type { MessageResponse } from "@/lib/types";
+import { useScrollArea } from "@/lib/use-scroll-area";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
@@ -38,6 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const menuOpen = menuPath === pathname;
   const signedOut = me.data === null;
+  const { ref: content, onScroll } = useScrollArea<HTMLElement>();
 
   const guest = signedOut && isPublic(pathname);
   const links = guest ? LINKS.filter((link) => link.href === "/jobs") : me.data?.is_admin ? [...LINKS, ADMIN_LINK] : LINKS;
@@ -66,12 +68,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+    // The document itself never scrolls here: the navigation stays, and only <main> moves.
+    <div className="flex h-dvh flex-col overflow-hidden lg:flex-row print:block print:h-auto print:overflow-visible">
       <a href="#content" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
-      <div className="sticky top-0 z-30 bg-navy text-white lg:h-dvh">
-        <div className="flex h-full flex-col [background-image:radial-gradient(22rem_18rem_at_0%_100%,#5b38d866,transparent)]">
+      <div className="z-30 max-h-full shrink-0 bg-navy text-white lg:w-64 print:hidden">
+        <div className="flex h-full max-h-dvh flex-col [background-image:radial-gradient(22rem_18rem_at_0%_100%,#5b38d866,transparent)]">
           <div className="flex items-center justify-between px-4 py-3 lg:px-6 lg:py-6">
             <Link href={guest ? "/" : "/dashboard"}>
               <Logo />
@@ -87,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
           </div>
-          <div id="navigation" className={cn("flex-1 flex-col px-3 pb-4 lg:flex", menuOpen ? "flex" : "hidden")}>
+          <div id="navigation" className={cn("min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4 lg:flex", menuOpen ? "flex" : "hidden")}>
             <nav aria-label="Main" className="space-y-1">
               {links.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -131,9 +134,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
-      <main id="content" className="mx-auto w-full max-w-[1240px] px-4 py-7 sm:px-8 lg:py-10">
-        {me.data && !me.data.email_verified && <VerifyEmailNotice email={me.data.email} />}
-        {me.data || guest ? children : <Skeleton className="h-80" />}
+      {/* "relative" keeps hidden, absolutely positioned labels from making the document longer. */}
+      <main ref={content} onScroll={onScroll} id="content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none print:overflow-visible">
+        <div className="mx-auto w-full max-w-[1240px] px-4 py-7 sm:px-8 lg:py-10">
+          {me.data && !me.data.email_verified && <VerifyEmailNotice email={me.data.email} />}
+          {me.data || guest ? children : <Skeleton className="h-80" />}
+        </div>
       </main>
     </div>
   );

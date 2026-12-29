@@ -112,11 +112,8 @@ export default function LandingPage() {
         </Button>
       </section>
       <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-muted-foreground">
+        <div className="mx-auto max-w-6xl px-5 py-8">
           <Logo className="text-base text-foreground" />
-          <a className="font-semibold hover:text-primary" href="https://github.com/DREESTY/JobMatch-AI-RAG-Powered-Job-Recommendation-Matching-Engine">
-            Source code
-          </a>
         </div>
       </footer>
     </div>

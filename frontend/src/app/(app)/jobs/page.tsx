@@ -113,9 +113,9 @@ export default function JobsPage() {
             })}
           </div>
         </div>
-        <label className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+        <label className="flex max-w-full items-center gap-2 text-sm font-semibold whitespace-nowrap text-muted-foreground">
           Sort by
-          <Select className="h-8 w-auto text-foreground" value={state.sort || (state.q ? "relevance" : "priority")} onChange={(event) => setState({ sort: event.target.value })}>
+          <Select className="h-8 w-auto min-w-0 text-foreground" value={state.sort || (state.q ? "relevance" : "priority")} onChange={(event) => setState({ sort: event.target.value })}>
             {state.q ? <option value="relevance">Relevance</option> : <option value="priority">Best for India, early career first</option>}
             <option value="newest">Date posted</option>
             <option value="title">Title</option>

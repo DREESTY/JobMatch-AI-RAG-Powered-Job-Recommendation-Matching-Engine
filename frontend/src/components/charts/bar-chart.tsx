@@ -42,7 +42,7 @@ export function BarChart({ data, unit, layout = "rows", caption }: Props) {
     <figure>
       <div aria-hidden style={{ height }}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height }}>
-          <RechartsBarChart data={data} layout={rows ? "vertical" : "horizontal"} accessibilityLayer={false} margin={rows ? { right: 32 } : { top: 22 }}>
+          <RechartsBarChart data={data} layout={rows ? "vertical" : "horizontal"} accessibilityLayer={false} margin={rows ? { right: 40 } : { top: 22 }}>
             {!rows && <CartesianGrid vertical={false} stroke="var(--border)" />}
             {rows ? (
               <>
@@ -62,20 +62,23 @@ export function BarChart({ data, unit, layout = "rows", caption }: Props) {
           </RechartsBarChart>
         </ResponsiveContainer>
       </div>
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <tbody>
-          {data.map((item) => (
-            <tr key={item.label}>
-              <th scope="row">{item.label}</th>
-              <td>
-                {item.value} {unit}
-                {item.note && `, ${item.note}`}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the width of "sr-only" and would widen the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <tbody>
+            {data.map((item) => (
+              <tr key={item.label}>
+                <th scope="row">{item.label}</th>
+                <td>
+                  {item.value} {unit}
+                  {item.note && `, ${item.note}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

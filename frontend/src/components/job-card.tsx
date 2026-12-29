@@ -85,7 +85,7 @@ interface JobCardProps {
 export function JobCard({ job, score, children }: JobCardProps) {
   const salary = salaryLabel(job);
   return (
-    <article className="group flex h-full flex-col rounded-2xl border bg-card p-5 shadow-card transition-shadow hover:shadow-lift">
+    <article className="group flex h-full min-w-0 flex-col rounded-2xl border bg-card p-5 shadow-card transition-shadow hover:shadow-lift">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-[17px] leading-snug font-bold break-words">
@@ -119,7 +119,7 @@ export function JobCard({ job, score, children }: JobCardProps) {
         {job.last_verified_at && <span className="block">Verified {timeAgo(job.last_verified_at)}</span>}
         {job.link_status === "broken" && <span className="block font-medium text-warning">The application link may no longer work</span>}
       </p>
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm" className="flex-1 group-hover:border-primary/40 group-hover:text-primary">
           <Link href={`/jobs/${job.id}`} aria-label={`View details of ${job.title} at ${job.company}`}>
             View details <ArrowRight aria-hidden />
