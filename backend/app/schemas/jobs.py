@@ -12,10 +12,12 @@ from pydantic import (
     model_validator,
 )
 
+from app.jobs.eligibility import RemoteScope
+from app.jobs.schemas import SourceType
 from app.schemas.profile import RequiredLine, SkillName
 from app.utils.levels import EducationLevel, EmploymentType, ExperienceLevel, RemoteStatus
 
-JobSort = Literal["relevance", "newest", "title", "company"]
+JobSort = Literal["relevance", "priority", "newest", "title", "company"]
 
 _http_url = TypeAdapter(AnyHttpUrl)
 
@@ -75,10 +77,17 @@ class JobSummary(BaseModel):
     company: str
     location: str | None = Field(description="null if the source does not state one")
     countries: list[str]
+    city_names: list[str] = Field(description="Indian cities that the location names")
     remote_status: RemoteStatus | None = Field(description="null if not stated")
+    remote_scope: RemoteScope | None = Field(description="Who a remote job is open to")
+    india_eligible: bool | None = Field(
+        description="Whether people in India can take the job; null if the listing does not say"
+    )
     category: str
     experience_level: ExperienceLevel | None
     employment_type: EmploymentType | None
+    is_graduate_program: bool
+    department: str | None
     min_years: float | None
     max_years: float | None
     required_skills: list[str]
@@ -89,6 +98,9 @@ class JobSummary(BaseModel):
     salary_period: str | None
     salary_text: str | None
     source_name: str
+    source_type: SourceType | None = Field(description="null for jobs that a user added")
+    ats_provider: str | None
+    employer_careers_url: str | None
     external_job_id: str | None
     source_url: str | None
     original_application_url: str | None
@@ -105,7 +117,7 @@ class JobSummary(BaseModel):
     )
     expires_at: datetime | None
     is_active: bool
-    is_demo: bool
+    link_status: Literal["ok", "broken"] | None
 
 
 class JobListing(BaseModel):
@@ -114,6 +126,7 @@ class JobListing(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     source_name: str
+    source_type: SourceType
     source_url: str
     application_url: str
     published_at: datetime | None
@@ -146,9 +159,25 @@ class JobFilters(BaseModel):
     posted_within_days: int | None = Field(
         default=None, ge=1, le=365, description="Only jobs with a stated date in this period"
     )
-    demo: bool = Field(
-        default=False, description="Show the synthetic demo jobs instead of real ones"
+    market: Literal["", "india", "in_india", "remote_india"] = Field(
+        default="",
+        description="india: in India, or remote and open to people in India; in_india: "
+        "workplaces in India; remote_india: remote jobs open to people in India",
     )
+    city: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    state: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    remote_scope: RemoteScope | None = None
+    source_type: Literal["", "direct", "aggregator"] = ""
+    early_career: bool = Field(
+        default=False, description="Internships, graduate programmes, entry level and junior"
+    )
+    graduate_program: bool = False
+
+
+class SearchFilters(JobFilters):
+    """Filters plus what the search understood from the query."""
+
+    levels: tuple[ExperienceLevel, ...] = ()
 
 
 class JobPage(BaseModel):
@@ -162,6 +191,8 @@ class JobFacets(BaseModel):
     categories: list[str]
     locations: list[str]
     countries: list[str]
+    cities: list[str]
+    states: list[str]
     sources: list[str]
 
 
@@ -183,6 +214,7 @@ class QueryInterpretation(BaseModel):
     employment_type: EmploymentType | None
     location: str | None
     remote: bool
+    graduate_program: bool = False
     # Set when nothing met every inferred constraint and some of them were dropped.
     relaxation: str | None = None
 

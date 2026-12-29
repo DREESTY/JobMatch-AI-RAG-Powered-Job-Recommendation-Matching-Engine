@@ -3,28 +3,59 @@
 import re
 from typing import Literal
 
-ExperienceLevel = Literal["intern", "entry", "mid", "senior", "lead"]
+ExperienceLevel = Literal["intern", "entry", "junior", "mid", "senior", "lead"]
 EducationLevel = Literal["none", "diploma", "bachelor", "master", "phd"]
 EmploymentType = Literal["full_time", "part_time", "contract", "internship", "temporary"]
 RemoteStatus = Literal["remote", "hybrid", "onsite"]
 
-EXPERIENCE_ORDER: dict[str, int] = {"intern": 0, "entry": 1, "mid": 2, "senior": 3, "lead": 4}
+# Entry and junior are half a step apart: they overlap in most job adverts.
+EXPERIENCE_ORDER: dict[str, float] = {
+    "intern": 0, "entry": 1, "junior": 1.5, "mid": 2, "senior": 3, "lead": 4,
+}  # fmt: skip
+EARLY_CAREER: tuple[ExperienceLevel, ...] = ("intern", "entry", "junior")
+# The most experience that such a job may ask for.
+EARLY_CAREER_YEARS = 2
 EDUCATION_ORDER: dict[str, int] = {
     "none": 0, "diploma": 1, "bachelor": 2, "master": 3, "phd": 4,
 }  # fmt: skip
 
+GRADUATE_PROGRAM = re.compile(
+    r"\b(new[- ]?grad(uate)?s?|graduate (engineer |software |management |technical )?"
+    r"(trainee|program(me)?|scheme)|(university|campus|college) (graduate|grad|hire|hiring|"
+    r"recruit\w*)|early[- ]careers?|management trainee|apprentice(ship)?)\b",
+    re.I,
+)
+
 # Checked from the top: the most senior signal wins, except for internships.
 _LEVEL_PATTERNS: list[tuple[ExperienceLevel, re.Pattern[str]]] = [
-    ("intern", re.compile(r"\b(intern(ship)?s?|trainee|working student|werkstudent)\b", re.I)),
-    ("lead", re.compile(r"\b(lead|principal|staff|head of|director|architect)\b", re.I)),
-    ("senior", re.compile(r"\b(senior|sr\.?)(?!\w)", re.I)),
+    ("intern", re.compile(r"\b(intern(ship)?s?|working student|werkstudent)\b", re.I)),
+    ("entry", GRADUATE_PROGRAM),
+    (
+        "lead",
+        re.compile(
+            r"\b(lead|principal|staff|head of|director|architect|vp|avp|vice president|"
+            r"(engineering|general|group \w+) manager)\b",
+            re.I,
+        ),
+    ),
+    ("senior", re.compile(r"\b(senior|sr\.?|(sde|sdet|swe|engineer)[- ]?(3|iii))(?!\w)", re.I)),
+    ("junior", re.compile(r"\b(junior|jr\.?)(?!\w)", re.I)),
     (
         "entry",
         re.compile(
-            r"\b(entry[- ]level|junior|jr\.?|graduate|fresher|freshers|associate)(?!\w)", re.I
+            r"\b(entry[- ]level|graduate|trainee|freshers?|associate|"
+            r"(sde|sdet|swe|engineer|developer|analyst)[- ]?(1|i))(?!\w)",
+            re.I,
         ),
     ),
-    ("mid", re.compile(r"\b(mid[- ]level|intermediate|mid[- ]senior)\b", re.I)),
+    (
+        "mid",
+        re.compile(
+            r"\b(mid[- ]level|intermediate|mid[- ]senior|"
+            r"(sde|sdet|swe|engineer|developer|analyst)[- ]?(2|ii))(?!\w)",
+            re.I,
+        ),
+    ),
 ]
 
 _EMPLOYMENT_PATTERNS: list[tuple[EmploymentType, re.Pattern[str]]] = [
@@ -67,6 +98,11 @@ def detect_level(text: str) -> ExperienceLevel | None:
     return next((level for level, pattern in _LEVEL_PATTERNS if pattern.search(text)), None)
 
 
+def is_graduate_program(title: str) -> bool:
+    """Whether a title names a programme for people who have just graduated."""
+    return GRADUATE_PROGRAM.search(title) is not None
+
+
 def detect_employment_type(text: str) -> EmploymentType | None:
     return next((kind for kind, pattern in _EMPLOYMENT_PATTERNS if pattern.search(text)), None)
 
@@ -82,8 +118,10 @@ def education_levels_in(text: str) -> list[EducationLevel]:
 
 
 def level_from_years(years: float) -> ExperienceLevel:
-    if years < 2:
+    if years < 1:
         return "entry"
+    if years < 2:
+        return "junior"
     if years < 5:
         return "mid"
     if years < 9:

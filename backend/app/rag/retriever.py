@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 _EMBED_BATCH = 64
 _SAVE_EVERY = 8  # batches
+# More than this many changes are left to the background thread by a request.
+_MAX_IN_REQUEST = 8
 
 
 @dataclass(frozen=True)
@@ -47,7 +49,8 @@ class JobRetriever:
         therefore repair themselves.
 
         With ``wait=False``, a request does not queue behind another thread that is
-        embedding a large import. It works with the jobs indexed so far.
+        embedding a large import, and does not start with one itself. It works with the
+        jobs indexed so far, while the background thread adds the others.
         """
         if not self._sync_lock.acquire(blocking=wait):
             return len(self.vectors.job_hashes)
@@ -58,6 +61,8 @@ class JobRetriever:
             indexed = self.vectors.job_hashes
             removed = [job_id for job_id in indexed if job_id not in current]
             changed = [job_id for job_id, value in current.items() if indexed.get(job_id) != value]
+            if not wait and len(changed) > _MAX_IN_REQUEST:
+                return len(indexed)
             if removed:
                 self.vectors.remove_jobs(removed)
             # Takes a moment, while embedding a first import takes minutes.

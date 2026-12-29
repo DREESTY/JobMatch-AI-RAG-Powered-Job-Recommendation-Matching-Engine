@@ -28,7 +28,7 @@ _COLUMN_ALIASES = {
 }  # fmt: skip
 _REQUIRED_COLUMNS = {"title", "company", "location", "description"}
 _LEVEL_ALIASES = {
-    "internship": "intern", "entry_level": "entry", "junior": "entry", "associate": "entry",
+    "internship": "intern", "entry_level": "entry", "associate": "entry",
     "mid_level": "mid", "mid_senior": "senior", "mid_senior_level": "senior",
     "senior_level": "senior", "principal": "lead", "director": "lead",
 }  # fmt: skip

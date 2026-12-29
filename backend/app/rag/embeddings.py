@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import threading
+import time
 from functools import lru_cache
 from itertools import pairwise
 
@@ -17,6 +18,9 @@ from app.utils.text import tokenize
 logger = logging.getLogger(__name__)
 
 Vectors = NDArray[np.float32]
+
+# Texts per turn at the model, so that a search never waits for a whole import.
+_TURN = 16
 
 
 class HashingEmbeddings(Embeddings):
@@ -73,8 +77,13 @@ class EmbeddingService:
     def embed(self, texts: list[str]) -> Vectors:
         if not texts:
             return np.zeros((0, 0), dtype=np.float32)
-        with self._lock:
-            vectors = np.asarray(self._model.embed_documents(texts), dtype=np.float32)
+        parts: list[list[float]] = []
+        for start in range(0, len(texts), _TURN):
+            if start:
+                time.sleep(0.002)  # locks are not fair; this lets waiting threads go first
+            with self._lock:
+                parts += self._model.embed_documents(texts[start : start + _TURN])
+        vectors = np.asarray(parts, dtype=np.float32)
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         return vectors / np.where(norms == 0, 1, norms)
 
@@ -98,7 +107,7 @@ def build_embedding_service(settings: Settings) -> EmbeddingService:
     if settings.embedding_provider == "sentence-transformers":
         try:
             model = _load_transformer(settings.embedding_model)
-            # Measured on the demo catalogue: median 0.25 for an unrelated profile, 0.7-0.8
+            # Measured on a sample catalogue: median 0.25 for an unrelated profile, 0.7-0.8
             # for the best fits; nonsense queries stay below 0.17.
             return EmbeddingService(model, settings.embedding_model, (0.25, 0.75), 0.20)
         except Exception:  # missing package, failed download, not enough memory...

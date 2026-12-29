@@ -15,9 +15,11 @@ from app.core.errors import ConflictError, PayloadTooLargeError, UnsupportedFile
 from app.core.rate_limit import live_search_limiter, search_limiter
 from app.jobs.csv_import import parse_csv
 from app.models import Job, User
+from app.repositories import catalogue
 from app.repositories import jobs as job_repository
 from app.schemas.catalogue import (
     CatalogueStatistics,
+    CompanyInfo,
     JobSourceInfo,
     LiveSearchRequest,
     LiveSearchResponse,
@@ -58,7 +60,7 @@ class JobListQuery(JobFilters):
 
 @router.get("")
 def list_jobs(user: OptionalUser, db: DbDep, query: Annotated[JobListQuery, Query()]) -> JobPage:
-    """Open jobs. Real jobs can be browsed without an account; demo jobs need `demo=true`."""
+    """Open jobs. They can be browsed without an account."""
     jobs, total = job_repository.list_page(
         db, _id(user), query, query.sort, query.page, query.page_size
     )
@@ -76,15 +78,21 @@ def create_job(data: JobCreate, user: CurrentUser, db: DbDep, retriever: Retriev
 
 
 @router.get("/facets")
-def get_facets(user: OptionalUser, db: DbDep, demo: bool = False) -> JobFacets:
+def get_facets(user: OptionalUser, db: DbDep) -> JobFacets:
     """Filter values that occur in the open jobs."""
-    return JobFacets(**job_repository.distinct_values(db, _id(user), demo))
+    return JobFacets(**job_repository.distinct_values(db, _id(user)))
 
 
 @router.get("/sources")
 def get_sources(db: DbDep, settings: SettingsDep) -> list[JobSourceInfo]:
     """Supported job providers and whether they currently deliver jobs."""
     return catalogue_service.list_sources(db, settings)
+
+
+@router.get("/companies")
+def get_companies(db: DbDep) -> list[CompanyInfo]:
+    """Employers in the directory, with their careers pages."""
+    return [CompanyInfo.model_validate(board) for board in catalogue.list_boards(db)]
 
 
 @router.get("/sync/status")
@@ -95,7 +103,7 @@ def get_sync_status(db: DbDep, settings: SettingsDep) -> SyncStatus:
 
 @router.get("/statistics")
 def get_statistics(db: DbDep, settings: SettingsDep) -> CatalogueStatistics:
-    """Counts of open, real jobs."""
+    """Counts of open jobs, calculated from the database."""
     return catalogue_service.statistics(db, settings)
 
 
