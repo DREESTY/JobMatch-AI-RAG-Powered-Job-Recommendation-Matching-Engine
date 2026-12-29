@@ -129,7 +129,7 @@ frontend/
 - **Natural-language search:** "Data analyst fresher jobs in Hyderabad" becomes a search plus filters. The interface shows how
   the query was understood and says so when it had to drop a condition.
 - **Provenance:** every job names its source and type, publication and verification dates, and every place where it is listed.
-- **Accounts:** email confirmation, password reset, and account deletion that removes all data.
+- **Accounts:** email and password or Google, email confirmation, password reset, and account deletion that removes all data.
 - **Own jobs:** CSV upload and a form for jobs that no source has. Only you see them.
 - **Source management:** administrators see the state, counts and errors of each source, and check, add or switch off employers.
 
@@ -315,7 +315,7 @@ score = 100 × Σ(wᵢ × sᵢ) / Σ(wᵢ)      over the components that apply, 
 **The score describes fit. It is not a probability of being hired**, and it has not been evaluated against hiring outcomes.
 
 
-### Order of recommendations
+### Recommendation ranking priorities
 
 The order also considers what matters for a search in India. These points are **added after the score, never mixed into it**, and
 each job lists them separately:
@@ -338,16 +338,48 @@ preferred location.
   link works once, for 30 minutes. A new password ends all sessions and is confirmed by email.
 - **Email confirmation:** new users get a link, which can be sent again. Everything works without confirming, and accounts from
   before this feature stay usable.
+- **Accounts that only use Google** have no password here. The email then says so and points to "Continue with Google". JobMatch AI
+  cannot reset a Google password. Accounts with both ways to sign in can reset their password as usual.
 - Only hashes of the tokens are stored. In links, the token is behind the `#`, which browsers do not send to servers, so that
   it does not get into logs. Requests are limited per address and client.
 
-**Sending email** uses [Resend](https://resend.com): create an API key, add and verify your domain there (DNS records), and set
-`RESEND_API_KEY`, `EMAIL_FROM` (an address on that domain) and `APP_BASE_URL`. Delivery with a real key has not been
-tested; requests to Resend are tested with simulated responses.
+### Email with Resend
+
+1. Create an account at [resend.com](https://resend.com).
+2. Under **Domains**, add your domain and create the DNS records shown there. Wait until it is verified.
+3. Under **API Keys**, create a key with the permission "Sending access".
+4. Set `RESEND_API_KEY`, `EMAIL_FROM` (for example `JobMatch AI <no-reply@your-domain.example>`) and `APP_BASE_URL`, and restart.
+
+A failed delivery is tried once more if that can help, without sending the message twice. Delivery with a real key has not been tested;
+requests to Resend are tested with simulated responses.
 
 Without these settings, a **development** server writes each email to `storage/outbox`. Read the last one with
 `docker compose exec backend python -m app.cli outbox`. In **production**, the affected requests fail with a clear configuration error, and
 no link is written anywhere.
+
+### Sign-in with Google
+
+Optional. Without credentials, email and password work as they are; a development server shows the button switched off.
+
+1. Create or choose a project in the [Google Cloud console](https://console.cloud.google.com/).
+2. Open **Google Auth Platform**, enter the app name, your support address and the audience "External". The scopes `openid`, `email` and `profile`
+   are enough.
+3. While the app is in testing, add your own address under **Audience → Test users**. Publish the app to let everybody in.
+4. Under **Clients**, create a client of the type **Web application** with these values:
+   - Authorised JavaScript origin: `http://localhost:3000`
+   - Authorised redirect URI: `http://localhost:3000/api/auth/google/callback`
+
+   For a public server, add the same two with its address, such as `https://jobs.example.com/api/auth/google/callback`.
+5. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` if it is not `APP_BASE_URL` + `/api/auth/google/callback`. Restart.
+
+How it works: the authorisation code flow with PKCE, `state` and `nonce`. The server checks the signature, issuer, audience, expiry and nonce of
+the ID token, and accepts only addresses that Google has verified. Accounts are recognised by Google's permanent identifier, not by the address.
+
+If an account with the same address already exists, it is **not** connected automatically, because that would let whoever holds the address at
+Google take over the account. Its password has to be entered once. Profile and resume stay. Without a password, deleting an account needs
+a sign-in with Google within the last 15 minutes.
+
+The flow is tested with a simulated Google and really signed tokens. A sign-in with real Google credentials has not been tested.
 
 ## 12. Database schema
 
@@ -365,7 +397,8 @@ erDiagram
 
     users { int id PK
             string email UK
-            string password_hash
+            string password_hash "null for Google only"
+            string google_sub
             datetime email_verified_at
             int token_version
             json ranking_weights }
@@ -456,6 +489,9 @@ without an account. The rest needs the session cookie or an `Authorization: Bear
 |---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | Create, start and end sessions |
 | `GET /auth/me` | Current user |
+| `GET /auth/options` | Whether sign-in with Google is set up |
+| `GET /auth/google/start`, `/auth/google/callback` | Sign in with Google. The browser opens them. |
+| `POST /auth/google/link` | Connect Google to an existing account with its password |
 | `POST /auth/forgot-password` | Email a reset link. The answer is the same for unknown addresses. |
 | `GET /auth/verify-reset-token` | Check a link; the token is sent in the header `X-Reset-Token` |
 | `POST /auth/reset-password` | Set a new password and end all sessions |
@@ -498,7 +534,10 @@ All settings are environment variables, documented in [.env.example](.env.exampl
 | `DATABASE_URL` | SQLite file | PostgreSQL connection |
 | `APP_BASE_URL` | `http://localhost:3000` | Address of the frontend, for links in emails |
 | `RESEND_API_KEY`, `EMAIL_FROM` | none | Send account emails |
-| `GEMINI_API_KEY` | none | Enables AI explanations |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | none | Enable [sign-in with Google](#sign-in-with-google) |
+| `GOOGLE_REDIRECT_URI` | from `APP_BASE_URL` | Must be registered at Google |
+| `GEMINI_API_KEY` | none | Enables AI explanations. Create one in [Google AI Studio](https://aistudio.google.com/apikey). |
+| `LLM_FALLBACK_MODEL` | `gemini-3.5-flash-lite` with Gemini | Answers if the first model is overloaded or out of quota; `none` switches it off |
 | `LLM_PROVIDER`, `LLM_MODEL` | `google_genai`, `gemini-3.8-flash` | Any LangChain chat provider. Others need their integration package and key variable. |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | none | Enable Adzuna |
 | `JOOBLE_API_KEY`, `JOOBLE_DOMAIN`, `JOOBLE_LOCATION` | none, `in.jooble.org`, `India` | Enable Jooble |
@@ -575,12 +614,15 @@ These are instructions; no public instance is maintained.
 
 **Backend on Render.** Create a Blueprint from this repository. [render.yaml](render.yaml) defines the API, a PostgreSQL
 database, a cron job for the synchronisation and a disk for resumes and the index, on paid plans. Enter `CORS_ORIGINS` and
-`APP_BASE_URL` (both your frontend URL), `RESEND_API_KEY`, `EMAIL_FROM`, and optionally `GEMINI_API_KEY` and the job board credentials.
+`APP_BASE_URL` (both your frontend URL), `RESEND_API_KEY`, `EMAIL_FROM`, and optionally `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` and the job board credentials.
 
 **Backend on Railway.** Create a service with the root directory `backend`; the Dockerfile is detected. Add a PostgreSQL
 database and a volume at `/data`. Set `DATABASE_URL`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `JWT_SECRET`,
 `CORS_ORIGINS`, `APP_BASE_URL`, `RESEND_API_KEY` and `EMAIL_FROM`. Add a second service from the same directory with the start command
 `python -m app.worker` and the same variables.
+
+**Secrets** such as `GEMINI_API_KEY` belong into the environment settings of the host of the **backend**: *Environment* of the service on Render,
+*Variables* on Railway. Never commit them, and never set them for the frontend or with the prefix `NEXT_PUBLIC_`, which would publish them.
 
 **Frontend on Vercel.** Import the repository with the root directory `frontend` and set `BACKEND_URL` to the public URL
 of the backend. Redeploy after changing it.
@@ -608,7 +650,7 @@ Run one backend instance with one worker, because the vector index and the rate 
 - Ranking weights, priorities and similarity ranges are reasoned defaults. There is no labelled data set, so no accuracy figures are given.
 - The index is exact and in memory, for one process. This suits thousands of jobs, not millions.
 - Himalayas asks for a free Himalayas account before you can apply there.
-- Adzuna, Jooble, Resend and the AI provider have not been tested with real credentials.
+- Adzuna, Jooble, Resend and sign-in with Google have not been tested with real credentials.
 - The provider terms were read in December 2026 and may change.
 
 ## 20. Possible improvements
