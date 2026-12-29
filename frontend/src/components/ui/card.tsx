@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("rounded-2xl border bg-card p-5 shadow-card sm:p-6", className)} {...props} />;
+  return <section className={cn("min-w-0 rounded-2xl border bg-card p-5 shadow-card sm:p-6", className)} {...props} />;
 }
 
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
