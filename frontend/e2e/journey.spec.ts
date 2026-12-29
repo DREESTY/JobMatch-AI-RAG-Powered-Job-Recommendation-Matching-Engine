@@ -181,13 +181,19 @@ test("a forgotten password can be replaced once", async ({ page }) => {
   await expect(page.getByText(/Please confirm/)).toBeVisible();
   // Prints the last email of a development server, e.g. "docker compose exec -T backend python -m app.cli outbox".
   const outbox = process.env.E2E_OUTBOX_COMMAND;
-  const lastLink = (route: string) => {
-    const mail = execSync(outbox!, { encoding: "utf8", cwd: path.join(__dirname, "../..") });
-    expect(mail).toContain(email);
-    return mail.match(new RegExp(`/${route}#token=[\\w-]+`))![0];
+  const lastLink = async (route: string) => {
+    let link = "";
+    // Emails are sent after the response, so the right one can take a moment.
+    await expect(() => {
+      const mail = execSync(outbox!, { encoding: "utf8", cwd: path.join(__dirname, "../..") });
+      expect(mail).toContain(email);
+      link = mail.match(new RegExp(`/${route}#token=[\\w-]+`))?.[0] ?? "";
+      expect(link).not.toBe("");
+    }).toPass({ timeout: 30_000 });
+    return link;
   };
   if (outbox) {
-    await page.goto(lastLink("verify-email"));
+    await page.goto(await lastLink("verify-email"));
     await expect(page.getByRole("heading", { name: "Email address confirmed" })).toBeVisible();
     await page.getByRole("link", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -206,7 +212,7 @@ test("a forgotten password can be replaced once", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   if (!outbox) return;
 
-  const link = lastLink("reset-password");
+  const link = await lastLink("reset-password");
   const replacement = "another-secret-42";
   await page.goto(link);
   await page.getByLabel("New password", { exact: true }).fill(replacement);
