@@ -17,6 +17,7 @@ interface Options {
   json?: unknown;
   form?: FormData;
   query?: Query;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }
 
@@ -33,14 +34,14 @@ export function toQueryString(query: Query): string {
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  const { method = "GET", json, form, query, signal } = options;
+  const { method = "GET", json, form, query, signal, headers } = options;
   let response: Response;
   try {
     response = await fetch(`/api${path}${query ? toQueryString(query) : ""}`, {
       method,
       signal,
       credentials: "same-origin",
-      headers: json === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: { ...headers, ...(json !== undefined && { "Content-Type": "application/json" }) },
       body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
     });
   } catch (error) {

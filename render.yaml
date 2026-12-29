@@ -31,6 +31,14 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Address of the frontend, a Resend key and a sender on a domain verified at Resend.
+      # Password reset and address confirmation need all three.
+      - key: APP_BASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
       # Also set here, because users can search these job boards directly.
       - key: ADZUNA_APP_ID
         sync: false

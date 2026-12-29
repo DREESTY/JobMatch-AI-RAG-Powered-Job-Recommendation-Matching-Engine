@@ -1,13 +1,16 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app.core.security import require_strong_password
 from app.schemas.ranking import RankingWeights
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 # The upper bound limits the cost of hashing attacker-supplied input.
-NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+NewPassword = Annotated[
+    str, Field(min_length=8, max_length=128), AfterValidator(require_strong_password)
+]
 Password = Annotated[str, Field(min_length=1, max_length=128)]
 
 
@@ -29,6 +32,7 @@ class UserResponse(BaseModel):
     name: str
     email: str
     is_admin: bool
+    email_verified: bool
     created_at: datetime
 
 
@@ -36,6 +40,30 @@ class AuthResponse(BaseModel):
     access_token: str = Field(description="For API clients; browsers use the HTTP-only cookie")
     token_type: str = "bearer"  # noqa: S105
     user: UserResponse
+
+
+Token = Annotated[str, Field(min_length=20, max_length=200)]
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: Token
+    new_password: NewPassword
+
+
+class VerifyEmailRequest(BaseModel):
+    token: Token
+
+
+class MessageResponse(BaseModel):
+    detail: str
+    local_outbox: bool = Field(
+        default=False,
+        description="This development server has no email provider and stored the message locally",
+    )
 
 
 class AccountUpdate(BaseModel):

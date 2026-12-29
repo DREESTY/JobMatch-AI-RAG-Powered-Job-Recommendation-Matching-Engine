@@ -16,6 +16,23 @@ _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("timing-equaliser")
 
 
+# The passwords that are tried first in an attack and still meet the other rules.
+_COMMON = frozenset({
+    "password1", "password12", "password123", "passw0rd", "p@ssw0rd", "qwerty123", "qwerty12",
+    "abc12345", "abcd1234", "admin123", "welcome1", "welcome123", "letmein1", "iloveyou1",
+    "india123", "1q2w3e4r", "1qaz2wsx", "a1b2c3d4", "test1234", "changeme1",
+})  # fmt: skip
+
+
+def require_strong_password(password: str) -> str:
+    """At least one letter and one other character, and not one of the usual suspects."""
+    if password.isalpha() or not any(character.isalpha() for character in password):
+        raise ValueError("Use letters together with digits or symbols")
+    if password.lower() in _COMMON or len(set(password)) < 4:
+        raise ValueError("This password is too easy to guess")
+    return password
+
+
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
 

@@ -6,9 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { api, ApiError, errorMessage } from "@/lib/api";
+import { passwordProblem } from "@/lib/format";
 import type { User } from "@/lib/types";
 
-import { Logo } from "./logo";
+import { AuthLayout, FormError, PASSWORD_HINT } from "./auth-layout";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 
@@ -32,7 +33,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     if (isRegister && !data.name?.trim()) found.name = "Enter your name.";
     if (!/^\S+@\S+\.\S+$/.test(data.email ?? "")) found.email = "Enter a valid email address.";
     if (!data.password) found.password = "Enter your password.";
-    else if (isRegister && data.password.length < 8) found.password = "Use at least 8 characters.";
+    else if (isRegister && passwordProblem(data.password)) found.password = passwordProblem(data.password)!;
     setErrors(found);
     if (Object.keys(found).length) return;
 
@@ -50,54 +51,37 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
-      <aside className="hidden flex-col justify-between bg-navy p-12 text-white [background-image:radial-gradient(40rem_30rem_at_100%_100%,#5b38d8aa,transparent)] lg:flex">
-        <Link href="/">
-          <Logo />
-        </Link>
-        <p className="max-w-md text-[34px] leading-tight font-extrabold tracking-tight">Every score comes with its reasons.</p>
-        <p className="max-w-sm text-sm leading-relaxed text-white/65">
-          Your resume and imported jobs are visible to you only. You can delete them at any time in your settings.
-        </p>
-      </aside>
-      <main className="flex items-center justify-center px-5 py-12">
-        <div className="w-full max-w-sm">
-          <Link href="/" className="mb-10 inline-block lg:hidden">
-            <Logo />
-          </Link>
-          <h1 className="text-[28px] font-extrabold">{isRegister ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-2 text-muted-foreground">
-            {isRegister ? "Next, you upload your resume." : "Log in to see your matches."}
-          </p>
-          <form onSubmit={submit} noValidate className="mt-8 space-y-5">
-            {isRegister && (
-              <Field label="Name" error={errors.name}>
-                {(field) => <Input {...field} name="name" autoComplete="name" />}
-              </Field>
-            )}
-            <Field label="Email" error={errors.email}>
-              {(field) => <Input {...field} name="email" type="email" autoComplete="email" />}
-            </Field>
-            <Field label="Password" error={errors.password} hint={isRegister ? "At least 8 characters." : undefined}>
-              {(field) => <Input {...field} name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} />}
-            </Field>
-            {errors.form && (
-              <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-3 text-sm font-medium text-danger">
-                {errors.form}
-              </p>
-            )}
-            <Button type="submit" size="lg" className="w-full" loading={submitting}>
-              {isRegister ? "Create account" : "Log in"}
-            </Button>
-          </form>
-          <p className="mt-8 text-sm text-muted-foreground">
-            {isRegister ? "Already have an account? " : "New here? "}
-            <Link className="font-semibold text-primary hover:underline" href={isRegister ? "/login" : "/register"}>
-              {isRegister ? "Log in" : "Create an account"}
+    <AuthLayout title={isRegister ? "Create your account" : "Welcome back"} description={isRegister ? "Next, you upload your resume." : "Log in to see your matches."}>
+      <form onSubmit={submit} noValidate className="mt-8 space-y-5">
+        {isRegister && (
+          <Field label="Name" error={errors.name}>
+            {(field) => <Input {...field} name="name" autoComplete="name" />}
+          </Field>
+        )}
+        <Field label="Email" error={errors.email}>
+          {(field) => <Input {...field} name="email" type="email" autoComplete="email" />}
+        </Field>
+        <Field label="Password" error={errors.password} hint={isRegister ? PASSWORD_HINT : undefined}>
+          {(field) => <Input {...field} name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} />}
+        </Field>
+        {!isRegister && (
+          <p className="text-sm">
+            <Link className="font-semibold text-primary hover:underline" href="/forgot-password">
+              Forgot password?
             </Link>
           </p>
-        </div>
-      </main>
-    </div>
+        )}
+        {errors.form && <FormError>{errors.form}</FormError>}
+        <Button type="submit" size="lg" className="w-full" loading={submitting}>
+          {isRegister ? "Create account" : "Log in"}
+        </Button>
+      </form>
+      <p className="mt-8 text-sm text-muted-foreground">
+        {isRegister ? "Already have an account? " : "New here? "}
+        <Link className="font-semibold text-primary hover:underline" href={isRegister ? "/login" : "/register"}>
+          {isRegister ? "Log in" : "Create an account"}
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

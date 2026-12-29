@@ -70,4 +70,11 @@ search_limiter = RequestLimiter(240, 60, "Too many searches. Please wait a minut
 live_search_limiter = RequestLimiter(
     10, 3600, "You have used your live searches for now. Please try again in an hour."
 )
+# For each email address and, more generously, for each client. Known and unknown addresses are
+# counted alike, so the limit does not reveal which accounts exist.
+reset_address_limiter = RequestLimiter(
+    5, 3600, "Too many requests for this address. Please try again in an hour."
+)
+reset_client_limiter = RequestLimiter(300, 3600, "Too many requests. Please try again in an hour.")
+token_limiter = RequestLimiter(600, 600, "Too many attempts. Please try again in ten minutes.")
 login_limiter = FailureLimiter(max_failures=8, window_seconds=600)

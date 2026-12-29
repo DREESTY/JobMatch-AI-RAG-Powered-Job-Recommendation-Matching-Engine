@@ -39,6 +39,7 @@ def update_account(db: Session, user: User, data: AccountUpdate) -> User:
     email = users.normalise_email(data.email)
     if email != user.email:
         _require_password(user, data.current_password)
+        user.email_verified_at = None  # the new address has to be confirmed again
     user.name = data.name
     user.email = email
     _commit_unique_email(db)
