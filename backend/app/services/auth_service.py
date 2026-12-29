@@ -1,4 +1,5 @@
 import shutil
+import time
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +11,13 @@ from app.core.security import hash_password, verify_password
 from app.models import User
 from app.repositories import users
 from app.schemas.auth import AccountUpdate, LoginRequest, PasswordChange, RegisterRequest
+
+# Accounts without a password prove who they are by having signed in just now.
+RECENT_SIGN_IN_SECONDS = 15 * 60
+
+
+class ReauthenticationRequiredError(ForbiddenError):
+    code = "sign_in_again"
 
 
 def register(db: Session, data: RegisterRequest) -> User:
@@ -54,9 +62,14 @@ def change_password(db: Session, user: User, data: PasswordChange) -> User:
     return user
 
 
-def delete_account(db: Session, user: User, password: str, settings: Settings) -> None:
+def delete_account(
+    db: Session, user: User, password: str, signed_in_at: float, settings: Settings
+) -> None:
     """Remove the account with its profile, imported jobs, results and resume files."""
-    _require_password(user, password)
+    if user.has_password:
+        _require_password(user, password)
+    elif time.time() - signed_in_at > RECENT_SIGN_IN_SECONDS:
+        raise ReauthenticationRequiredError("Please sign in with Google again to confirm this.")
     user_id = user.id
     db.delete(user)
     db.commit()
@@ -64,6 +77,8 @@ def delete_account(db: Session, user: User, password: str, settings: Settings) -
 
 
 def _require_password(user: User, password: str) -> None:
+    if not user.has_password:
+        raise ConflictError("This account signs in with Google and has no password here.")
     if not verify_password(password, user.password_hash):
         raise ForbiddenError("The current password is incorrect.")
 

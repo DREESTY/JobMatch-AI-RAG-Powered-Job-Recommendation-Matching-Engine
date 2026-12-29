@@ -43,7 +43,10 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(120))
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # Null for accounts that only sign in with Google.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Google's permanent identifier of the connected account. Email addresses can change hands.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     # Bumped on password change so that previously issued tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     # Granted on the server with `python -m app.cli admin EMAIL`; never through the API.
@@ -62,6 +65,14 @@ class User(Base):
     @property
     def email_verified(self) -> bool:
         return self.email_verified_at is not None
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
+    @property
+    def google_connected(self) -> bool:
+        return self.google_sub is not None
 
 
 class AccountToken(Base):

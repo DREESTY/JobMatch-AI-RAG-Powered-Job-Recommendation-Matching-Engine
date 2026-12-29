@@ -120,6 +120,7 @@ class TestDelivery:
     @pytest.fixture
     def resend(self, settings, monkeypatch):
         """Resend with credentials and a scripted answer."""
+        monkeypatch.setattr(email_service, "RETRY_SECONDS", 0)
         settings.resend_api_key = SecretStr("re_test_key")
         settings.email_from = "JobMatch AI <no-reply@example.com>"
         sent, answer = [], {"status": 200}
@@ -147,13 +148,22 @@ class TestDelivery:
         assert "30 minutes" in body["html"]
 
     def test_failure_revokes_the_link_and_is_not_revealed(self, client, anonymous, resend, db):
-        _, answer = resend
+        sent, answer = resend
         answer["status"] = 500
         assert forgot(anonymous).status_code == 202
+        assert len(sent) == 2  # tried again, but never delivered twice
+        assert len({request.headers["idempotency-key"] for request in sent}) == 1
         [row] = db.scalars(select(AccountToken).where(AccountToken.purpose == "password_reset"))
         assert row.revoked_at is not None
         # A signed-in user is told that the message could not be sent.
         assert client.post("/api/auth/resend-verification").status_code == 502
+
+    def test_rejected_credentials_are_not_tried_again(self, client, resend, caplog):
+        sent, answer = resend
+        answer["status"] = 403
+        assert client.post("/api/auth/resend-verification").status_code == 502
+        assert len(sent) == 1
+        assert "re_test_key" not in caplog.text and EMAIL not in caplog.text
 
     def test_production_without_credentials_does_not_pretend(self, client, anonymous, settings):
         settings.environment = "production"
@@ -193,6 +203,15 @@ class TestVerification:
         """Accounts from before this feature are unverified and keep working."""
         assert login(anonymous, OLD).status_code == 200
         assert client.get("/api/recommendations").status_code == 200
+
+
+def test_messages_state_expiry_and_repeat_the_link_as_text():
+    link = "https://example.com/reset-password#token=a"
+    message = email_service.password_reset("A", link, 30)
+    for version in (message.html, message.text):
+        assert "expires after 30 minutes" in version
+        assert link in version
+    assert message.html.count(f'href="{link}"') == 2
 
 
 def test_names_are_escaped_in_emails():

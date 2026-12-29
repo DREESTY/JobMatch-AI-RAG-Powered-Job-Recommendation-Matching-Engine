@@ -33,6 +33,8 @@ class UserResponse(BaseModel):
     email: str
     is_admin: bool
     email_verified: bool
+    has_password: bool
+    google_connected: bool
     created_at: datetime
 
 
@@ -78,7 +80,25 @@ class PasswordChange(BaseModel):
 
 
 class AccountDelete(BaseModel):
+    password: str = Field(
+        default="", max_length=128, description="Accounts without one need a recent sign-in"
+    )
+
+
+class SignInOptions(BaseModel):
+    google: bool = Field(description="Whether sign-in with Google is set up")
+    google_setup_hint: bool = Field(
+        description="It is not, and this is a development server, whose operator can be told"
+    )
+
+
+class GoogleLinkRequest(BaseModel):
     password: Password
+
+
+class GoogleLinkResponse(BaseModel):
+    user: UserResponse
+    next: str | None
 
 
 class SettingsUpdate(BaseModel):

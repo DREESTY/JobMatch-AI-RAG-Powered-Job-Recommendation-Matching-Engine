@@ -57,16 +57,16 @@ def create_access_token(user_id: int, token_version: int, settings: Settings) ->
     return jwt.encode(payload, settings.jwt_secret.get_secret_value(), algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str, settings: Settings) -> tuple[int, int] | None:
-    """Return ``(user_id, token_version)``, or None when the token is invalid."""
+def decode_access_token(token: str, settings: Settings) -> tuple[int, int, int] | None:
+    """Return ``(user_id, token_version, issued_at)``, or None when the token is invalid."""
     assert settings.jwt_secret is not None
     try:
         payload = jwt.decode(
             token,
             settings.jwt_secret.get_secret_value(),
             algorithms=[ALGORITHM],
-            options={"require": ["sub", "ver", "exp"]},
+            options={"require": ["sub", "ver", "iat", "exp"]},
         )
-        return int(payload["sub"]), int(payload["ver"])
+        return int(payload["sub"]), int(payload["ver"]), int(payload["iat"])
     except (jwt.PyJWTError, ValueError, TypeError):
         return None

@@ -1,9 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Header, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Header, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
 
 from app.api.deps import CurrentUser, DbDep, SessionFactoryDep, SettingsDep
 from app.core.config import Settings
+from app.core.errors import RateLimitedError
 from app.core.rate_limit import reset_address_limiter, reset_client_limiter, token_limiter
 from app.core.security import COOKIE_NAME, create_access_token
 from app.llm.client import llm_state
@@ -14,17 +16,20 @@ from app.schemas.auth import (
     AccountUpdate,
     AuthResponse,
     ForgotPasswordRequest,
+    GoogleLinkRequest,
+    GoogleLinkResponse,
     LoginRequest,
     MessageResponse,
     PasswordChange,
     RegisterRequest,
     ResetPasswordRequest,
     SettingsUpdate,
+    SignInOptions,
     UserResponse,
     VerifyEmailRequest,
 )
 from app.schemas.matching import UserSettings
-from app.services import account_mail_service, auth_service, email_service
+from app.services import account_mail_service, auth_service, email_service, google_service
 from app.services.matching_service import weights_for
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -82,6 +87,94 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+@router.get("/options")
+def sign_in_options(settings: SettingsDep) -> SignInOptions:
+    """Which ways to sign in the login page offers."""
+    return SignInOptions(
+        google=settings.google_configured,
+        google_setup_hint=not settings.google_configured and settings.environment != "production",
+    )
+
+
+def _set_flow_cookie(response: Response, name: str, value: str, settings: Settings) -> None:
+    # Lax, not Strict: Google sends the browser back from another site.
+    response.set_cookie(
+        name,
+        value,
+        max_age=google_service.FLOW_MINUTES * 60,
+        path=google_service.COOKIE_PATH,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+
+
+def _to_page(settings: Settings, path: str) -> RedirectResponse:
+    response = RedirectResponse(f"{settings.app_base_url}{path}", status.HTTP_303_SEE_OTHER)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.get("/google/start", response_class=RedirectResponse, status_code=303)
+def google_start(
+    request: Request,
+    settings: SettingsDep,
+    next_path: Annotated[str | None, Query(alias="next", max_length=500)] = None,
+) -> RedirectResponse:
+    """Send the browser to Google."""
+    try:
+        token_limiter.hit(_client(request))
+        address, cookie = google_service.start(settings, next_path)
+    except (google_service.GoogleSignInError, RateLimitedError) as exc:
+        return _to_page(settings, f"/login?google={exc.code}")
+    response = RedirectResponse(address, status.HTTP_303_SEE_OTHER)
+    response.headers["Cache-Control"] = "no-store"
+    _set_flow_cookie(response, google_service.FLOW_COOKIE, cookie, settings)
+    return response
+
+
+@router.get("/google/callback", response_class=RedirectResponse, status_code=303)
+def google_callback(
+    request: Request,
+    db: DbDep,
+    settings: SettingsDep,
+    state: Annotated[str, Query(max_length=200)] = "",
+    code: Annotated[str, Query(max_length=2000)] = "",
+    error: Annotated[str, Query(max_length=200)] = "",
+) -> RedirectResponse:
+    """Google sends the browser back to this address."""
+    try:
+        token_limiter.hit(_client(request))
+        if error or not code:
+            raise google_service.GoogleSignInError("google_cancelled", "The sign-in was cancelled.")
+        cookie = request.cookies.get(google_service.FLOW_COOKIE)
+        identity, next_path = google_service.finish(settings, cookie, state, code)
+        user, created = google_service.sign_in(db, identity)
+        response = _to_page(settings, next_path or ("/profile" if created else "/dashboard"))
+        _start_session(response, user, settings)
+    except google_service.LinkRequiredError as exc:
+        ticket = google_service.link_ticket(settings, exc.user, identity, next_path)
+        response = _to_page(settings, "/login?google=connect")
+        _set_flow_cookie(response, google_service.LINK_COOKIE, ticket, settings)
+    except (google_service.GoogleSignInError, RateLimitedError) as exc:
+        response = _to_page(settings, f"/login?google={exc.code}")
+    # A second use of the same answer must fail.
+    response.delete_cookie(google_service.FLOW_COOKIE, path=google_service.COOKIE_PATH)
+    return response
+
+
+@router.post("/google/link")
+def google_link(
+    data: GoogleLinkRequest, request: Request, response: Response, db: DbDep, settings: SettingsDep
+) -> GoogleLinkResponse:
+    """Connect the Google account that was just used to the account with the same address."""
+    ticket = request.cookies.get(google_service.LINK_COOKIE)
+    user, next_path = google_service.link(db, settings, ticket, data.password, _client(request))
+    session = _start_session(response, user, settings)
+    response.delete_cookie(google_service.LINK_COOKIE, path=google_service.COOKIE_PATH)
+    return GoogleLinkResponse(user=session.user, next=next_path)
+
+
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 def forgot_password(
     data: ForgotPasswordRequest,
@@ -96,7 +189,9 @@ def forgot_password(
     reset_address_limiter.hit(users.normalise_email(data.email))
     tasks.add_task(account_mail_service.send_password_reset, session_factory, settings, data.email)
     return MessageResponse(
-        detail="If this address has an account, a link to reset the password is on its way.",
+        detail="If this address has an account, an email with the next step is on its way. "
+        "For accounts with a password, it contains a link to reset it. Accounts that only sign "
+        "in with Google have no password here, so sign in with Google instead.",
         local_outbox=not settings.email_configured,
     )
 
@@ -188,9 +283,16 @@ def change_password(
 
 @account_router.post("/delete", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
-    data: AccountDelete, response: Response, user: CurrentUser, db: DbDep, settings: SettingsDep
+    data: AccountDelete,
+    request: Request,
+    response: Response,
+    user: CurrentUser,
+    db: DbDep,
+    settings: SettingsDep,
 ) -> None:
-    auth_service.delete_account(db, user, data.password, settings)
+    """Delete the account. Needs the password or, without one, a recent sign-in with Google."""
+    signed_in_at = request.state.signed_in_at
+    auth_service.delete_account(db, user, data.password, signed_in_at, settings)
     response.delete_cookie(COOKIE_NAME)
 
 

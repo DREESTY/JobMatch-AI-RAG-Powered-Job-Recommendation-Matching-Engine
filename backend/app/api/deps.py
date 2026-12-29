@@ -32,9 +32,10 @@ def get_optional_user(
     token = credentials.credentials if credentials else request.cookies.get(COOKIE_NAME)
     decoded = decode_access_token(token, settings) if token else None
     if decoded is not None:
-        user_id, version = decoded
+        user_id, version, issued_at = decoded
         user = db.get(User, user_id)
         if user is not None and user.token_version == version:
+            request.state.signed_in_at = issued_at
             return user
     return None
 

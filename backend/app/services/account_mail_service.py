@@ -130,6 +130,9 @@ def send_password_reset(session_factory: SessionFactory, settings: Settings, ema
         user = users.get_by_email(db, email)
         if user is None:
             return
+        if not user.has_password:
+            _explain_google_sign_in(settings, user)
+            return
         token = _issue(db, user, "password_reset", timedelta(minutes=RESET_MINUTES))
         if token is None:
             logger.info("A password reset was requested too often and is ignored")
@@ -143,6 +146,15 @@ def send_password_reset(session_factory: SessionFactory, settings: Settings, ema
             # Already logged. A link that nobody received must not stay valid.
             revoke_all(db, user.id, "password_reset")
             db.commit()
+
+
+def _explain_google_sign_in(settings: Settings, user: User) -> None:
+    """There is no password to reset. Only the owner of the address gets to know that."""
+    message = email_service.google_sign_in(user.name, f"{settings.app_base_url}/login")
+    try:
+        email_service.send(settings, user.email, message)
+    except AppError as exc:
+        logger.warning("No note about signing in with Google was sent (%s)", exc.code)
 
 
 def check_reset_token(db: Session, token: str) -> None:
