@@ -2,7 +2,7 @@ import { ArrowRight, BadgeCheck, Banknote, Building2, Check, ExternalLink, MapPi
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { COMPATIBILITY_LABELS, EMPLOYMENT_LABELS, externalUrl, LEVEL_LABELS, postedLabel, REMOTE_LABELS, salaryLabel, timeAgo } from "@/lib/format";
+import { COMPATIBILITY_LABELS, EMPLOYMENT_LABELS, externalUrl, isDirect, LEVEL_LABELS, postedLabel, REMOTE_LABELS, salaryLabel, SCOPE_LABELS, SOURCE_TYPE_LABELS, timeAgo } from "@/lib/format";
 import type { Job, Recommendation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -11,20 +11,16 @@ import { ScoreRing } from "./score-ring";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
-export function SourceBadge({ job }: { job: Pick<Job, "is_demo" | "external_job_id" | "source_name"> }) {
-  if (job.is_demo) {
-    return (
-      <Badge tone="warning" title="Generated for demonstration. This is not a real vacancy.">
-        DEMO
-      </Badge>
-    );
-  }
-  return job.external_job_id ? (
-    <Badge tone="success" title={`Supplied by ${job.source_name}`}>
-      <BadgeCheck aria-hidden /> Real job
+export function SourceBadge({ job }: { job: Pick<Job, "source_type" | "source_name"> }) {
+  if (!job.source_type) return <Badge tone="outline">{job.source_name}</Badge>;
+  return isDirect(job) ? (
+    <Badge tone="success" title={`Published by the employer (${SOURCE_TYPE_LABELS[job.source_type]}, through ${job.source_name})`}>
+      <BadgeCheck aria-hidden /> Direct employer
     </Badge>
   ) : (
-    <Badge tone="outline">{job.source_name}</Badge>
+    <Badge tone="outline" title={`Found on ${job.source_name}, a third-party job board`}>
+      Job board
+    </Badge>
   );
 }
 
@@ -40,16 +36,28 @@ export function SourceLink({ job, className }: { job: Pick<Job, "source_name" | 
   );
 }
 
+/** Links to the address that the source gave, unchanged. Says where it leads. */
 export function ApplyButton({ job, ...props }: { job: Job } & Omit<React.ComponentProps<typeof Button>, "asChild" | "children">) {
   const url = externalUrl(job.original_application_url);
-  if (!url || job.is_demo || !job.is_active) return null;
+  if (!url || !job.is_active) return null;
+  const place = isDirect(job) ? "at the employer" : `on ${job.source_name}`;
   return (
     <Button asChild {...props}>
       {/* The referrer is kept, so that the job board sees where visitors come from. */}
-      <a href={url} target="_blank" rel="noopener" aria-label={`Apply for ${job.title} at ${job.company} on ${job.source_name}`}>
-        Apply <ExternalLink aria-hidden />
+      <a href={url} target="_blank" rel="noopener" aria-label={`Apply for ${job.title} at ${job.company}, ${place}`}>
+        {isDirect(job) ? "Apply" : "Apply via job board"} <ExternalLink aria-hidden />
       </a>
     </Button>
+  );
+}
+
+export function CareersLink({ job, className }: { job: Pick<Job, "employer_careers_url" | "company">; className?: string }) {
+  const url = externalUrl(job.employer_careers_url);
+  if (!url) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener" className={cn("font-semibold text-primary hover:underline", className)}>
+      All jobs at {job.company}
+    </a>
   );
 }
 
@@ -62,6 +70,8 @@ export function JobBadges({ job }: { job: Job }) {
       {job.remote_status && <Badge tone="primary">{REMOTE_LABELS[job.remote_status]}</Badge>}
       {level && <Badge>{level}</Badge>}
       {type && type !== level && <Badge>{type}</Badge>}
+      {job.is_graduate_program && <Badge>Graduate programme</Badge>}
+      {job.remote_status === "remote" && job.remote_scope && <Badge tone={job.india_eligible ? "neutral" : "warning"}>{SCOPE_LABELS[job.remote_scope]}</Badge>}
     </>
   );
 }
@@ -104,12 +114,11 @@ export function JobCard({ job, score, children }: JobCardProps) {
         <JobBadges job={job} />
       </div>
       <div className="mt-4 flex-1">{children}</div>
-      {!job.is_demo && (
-        <p className="mt-4 border-t pt-3 text-[13px] text-muted-foreground">
-          <SourceLink job={job} /> · {postedLabel(job)}
-          {job.last_verified_at && <span className="block">Verified {timeAgo(job.last_verified_at)}</span>}
-        </p>
-      )}
+      <p className="mt-4 border-t pt-3 text-[13px] text-muted-foreground">
+        <SourceLink job={job} /> · {postedLabel(job)}
+        {job.last_verified_at && <span className="block">Verified {timeAgo(job.last_verified_at)}</span>}
+        {job.link_status === "broken" && <span className="block font-medium text-warning">The application link may no longer work</span>}
+      </p>
       <div className="mt-4 flex gap-2">
         <Button asChild variant="outline" size="sm" className="flex-1 group-hover:border-primary/40 group-hover:text-primary">
           <Link href={`/jobs/${job.id}`} aria-label={`View details of ${job.title} at ${job.company}`}>
@@ -124,6 +133,7 @@ export function JobCard({ job, score, children }: JobCardProps) {
 
 export function RecommendationCard({ item }: { item: Recommendation }) {
   const shown = 4;
+  const reasons = item.priorities.filter((part) => part.points > 0 && part.key !== "freshness");
   return (
     <JobCard job={item.job} score={item.score}>
       {item.skill_match_percent !== null && (
@@ -152,6 +162,12 @@ export function RecommendationCard({ item }: { item: Recommendation }) {
         ))}
       </ul>
       <p className="mt-3 text-[13px] text-muted-foreground">{COMPATIBILITY_LABELS[item.experience_compatibility]}</p>
+      {reasons.length > 0 && (
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
+          <span className="font-semibold text-foreground">Listed earlier because:</span> {reasons.map((part) => part.detail.replace(/^[A-Z](?![A-Z])/, (letter) => letter.toLowerCase())).join("; ")}
+        </p>
+      )}
+      <CareersLink job={item.job} className="mt-1.5 inline-block text-[13px]" />
     </JobCard>
   );
 }

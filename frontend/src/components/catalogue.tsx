@@ -1,79 +1,34 @@
 "use client";
 
-import { FlaskConical, Globe } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Globe } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
-import { timeAgo } from "@/lib/format";
-import { useMe, useStatistics, useSyncStatus } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { api, errorMessage } from "@/lib/api";
+import { externalUrl, timeAgo } from "@/lib/format";
+import { useMe, useSyncStatus } from "@/lib/queries";
+import type { Company } from "@/lib/types";
 
 import { EmptyState } from "./states";
 import { Button } from "./ui/button";
 
-interface SwitchProps {
-  demo: boolean;
-  onChange: (demo: boolean) => void;
-}
-
-/** Chooses between real and demo jobs. The two are never shown together. */
-export function CatalogueSwitch({ demo, onChange }: SwitchProps) {
-  const statistics = useStatistics();
-  if (!statistics.data?.demo_jobs && !demo) return null;
-  return (
-    <div role="group" aria-label="Kind of jobs" className="inline-flex rounded-xl border bg-card p-1">
-      {[
-        { value: false, label: "Real jobs" },
-        { value: true, label: "Demo data" },
-      ].map((option) => (
-        <button
-          key={option.label}
-          type="button"
-          aria-pressed={demo === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn("rounded-lg px-3 py-1.5 text-[13px] font-semibold", demo === option.value ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted")}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function DemoNotice() {
-  return (
-    <p role="note" className="mb-5 flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-soft px-5 py-3.5 text-sm font-medium">
-      <FlaskConical className="size-4 shrink-0 text-warning" aria-hidden />
-      <span>
-        <strong>Demo data.</strong> These jobs are made up to try out the application. They are not vacancies.
-      </span>
-    </p>
-  );
-}
-
-/** Shown instead of silently falling back to demo jobs. */
-export function NoRealJobs({ onShowDemo }: { onShowDemo: () => void }) {
+/** Shown while the catalogue is empty. Nothing is ever put in place of missing vacancies. */
+export function NoJobsYet() {
   const me = useMe();
-  const statistics = useStatistics();
   return (
     <EmptyState
       icon={Globe}
-      title="No real jobs yet"
+      title="No jobs yet"
       action={
-        <>
-          {me.data?.is_admin && (
-            <Button asChild>
-              <Link href="/sources">Manage job sources</Link>
-            </Button>
-          )}
-          {Boolean(statistics.data?.demo_jobs) && (
-            <Button variant="outline" onClick={onShowDemo}>
-              View demo data
-            </Button>
-          )}
-        </>
+        me.data?.is_admin && (
+          <Button asChild>
+            <Link href="/sources">Manage job sources</Link>
+          </Button>
+        )
       }
     >
-      No real jobs have been synchronized yet. Connect a job provider or run a synchronization to discover current opportunities.
+      No jobs have been synchronised yet. The first synchronisation starts with the server and takes a few minutes.
     </EmptyState>
   );
 }
@@ -96,5 +51,40 @@ export function SourcesLine() {
       ))}
       {status.data.last_success_at && `. Last synchronised ${timeAgo(status.data.last_success_at)}.`}
     </p>
+  );
+}
+
+/** Employers that are read directly, and others whose careers page has to be opened by hand. */
+export function CompanyDirectory() {
+  const [open, setOpen] = useState(false);
+  const companies = useQuery({ queryKey: ["companies"], queryFn: () => api<Company[]>("/jobs/companies"), enabled: open });
+  const groups = [
+    { title: "Read directly from the employer", items: companies.data?.filter((item) => item.status === "active" && item.relevant_jobs > 0) ?? [] },
+    { title: "Not connected. Check these careers pages yourself", items: companies.data?.filter((item) => item.status === "watchlist") ?? [] },
+  ];
+  return (
+    <details className="mt-10 rounded-2xl border bg-card px-5 py-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="text-sm font-bold">Employers in the directory</summary>
+      {companies.isPending && open && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
+      {companies.isError && <p className="mt-4 text-sm text-danger">{errorMessage(companies.error)}</p>}
+      {groups.map(
+        ({ title, items }) =>
+          items.length > 0 && (
+            <section key={title} className="mt-5">
+              <h2 className="text-[13px] font-semibold text-muted-foreground">{title}</h2>
+              <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+                {items.map((item) => (
+                  <li key={item.company}>
+                    <a href={externalUrl(item.careers_url)} target="_blank" rel="noopener" className="font-semibold hover:text-primary hover:underline">
+                      {item.company}
+                    </a>
+                    {item.relevant_jobs > 0 && <span className="text-muted-foreground tabular-nums"> {item.relevant_jobs}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
+    </details>
   );
 }

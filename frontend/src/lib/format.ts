@@ -1,8 +1,9 @@
-import type { Compatibility, EducationLevel, EmploymentType, ExperienceLevel, Job, RemoteStatus } from "./types";
+import type { Compatibility, EducationLevel, EmploymentType, ExperienceLevel, Job, RemoteScope, RemoteStatus, SourceType } from "./types";
 
 export const LEVEL_LABELS: Record<ExperienceLevel, string> = {
   intern: "Internship",
   entry: "Entry level",
+  junior: "Junior",
   mid: "Mid level",
   senior: "Senior",
   lead: "Lead",
@@ -21,6 +22,29 @@ export const REMOTE_LABELS: Record<RemoteStatus, string> = {
   hybrid: "Hybrid",
   onsite: "On site",
 };
+
+export const SCOPE_LABELS: Record<RemoteScope, string> = {
+  worldwide: "Open worldwide",
+  home: "Open to India",
+  countries: "Open to certain countries",
+  unknown: "Eligibility not stated",
+};
+
+export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
+  DIRECT_EMPLOYER: "Employer's website",
+  ATS_EMPLOYER: "Employer's job board",
+  JOB_AGGREGATOR: "Job board",
+};
+
+export const isDirect = (job: { source_type: SourceType | null }) => job.source_type === "DIRECT_EMPLOYER" || job.source_type === "ATS_EMPLOYER";
+
+/** Whether somebody in India can take the job, in words. */
+export function eligibilityLabel(job: Pick<Job, "remote_status" | "remote_scope" | "india_eligible" | "countries">): string {
+  if (job.india_eligible === null) return job.remote_status === "remote" ? "Not stated by the listing" : "Country not stated";
+  if (!job.india_eligible) return "Not open to candidates in India";
+  if (job.remote_status !== "remote") return "Workplace in India";
+  return { worldwide: "Yes, open worldwide", home: "Yes, open to India", countries: `Yes, India is one of ${job.countries.length || "several"} countries`, unknown: "Not stated by the listing" }[job.remote_scope ?? "unknown"];
+}
 
 export const EDUCATION_LABELS: Record<EducationLevel, string> = {
   none: "Not a degree",
@@ -70,6 +94,23 @@ export function dateLabel(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+export function dateTimeLabel(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+/** "2 years 3 months" */
+export function durationLabel(months: number): string {
+  const parts = [months >= 12 && plural(Math.floor(months / 12), "year"), months % 12 > 0 && plural(months % 12, "month")];
+  return parts.filter(Boolean).join(" ") || "none";
+}
+
+/** Null if the server will accept the password. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (/^\p{L}+$/u.test(password) || !/\p{L}/u.test(password)) return "Use letters together with digits or symbols.";
+  return null;
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

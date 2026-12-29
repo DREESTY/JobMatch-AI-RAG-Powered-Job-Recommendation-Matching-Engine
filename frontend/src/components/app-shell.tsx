@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Database, FileUser, LayoutDashboard, LogOut, Menu, Search, Settings, Sparkles, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/queries";
+import type { MessageResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
@@ -131,8 +132,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <main id="content" className="mx-auto w-full max-w-[1240px] px-4 py-7 sm:px-8 lg:py-10">
+        {me.data && !me.data.email_verified && <VerifyEmailNotice email={me.data.email} />}
         {me.data || guest ? children : <Skeleton className="h-80" />}
       </main>
+    </div>
+  );
+}
+
+/** Everything works without a confirmed address, except recovering the account by email. */
+function VerifyEmailNotice({ email }: { email: string }) {
+  const [hidden, setHidden] = useState(false);
+  const resend = useMutation({
+    mutationFn: () => api<MessageResponse>("/auth/resend-verification", { method: "POST" }),
+    onSuccess: (result) => toast.success(result.local_outbox ? "This development server stored the email in its outbox." : result.detail),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  if (hidden) return null;
+  return (
+    <div role="note" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card px-5 py-3 text-sm">
+      <p className="min-w-0 flex-1 basis-64">
+        Please confirm <strong className="break-all">{email}</strong> with the link we sent, so that you can recover your account.
+      </p>
+      <div className="flex gap-1">
+        <Button variant="ghost" size="sm" loading={resend.isPending} onClick={() => resend.mutate()}>
+          Send again
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setHidden(true)}>
+          Later
+        </Button>
+      </div>
     </div>
   );
 }

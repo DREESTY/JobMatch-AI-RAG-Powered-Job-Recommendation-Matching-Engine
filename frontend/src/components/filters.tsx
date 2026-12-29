@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { EMPLOYMENT_LABELS, LEVEL_LABELS } from "@/lib/format";
+import { EMPLOYMENT_LABELS, LEVEL_LABELS, SCOPE_LABELS } from "@/lib/format";
 import { EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, type JobFacets } from "@/lib/types";
 
 import { Field, Input, Select } from "./ui/field";
@@ -32,133 +32,121 @@ export function DebouncedInput({ value, onChange, delay = 350, ...props }: {
   return <Input value={draft} onChange={(event) => setDraft(event.target.value)} {...props} />;
 }
 
-export interface JobFilterValues {
-  title: string;
-  company: string;
-  location: string;
-  category: string;
-  experience_level: string;
-  employment_type: string;
-  country: string;
-  source: string;
-  posted_within_days: string;
-  remote_only: string;
-}
-
-export const NO_FILTERS: JobFilterValues = {
+export const NO_FILTERS = {
   title: "",
   company: "",
+  market: "india",
+  city: "",
+  state: "",
   location: "",
   category: "",
   experience_level: "",
+  early_career: "",
+  graduate_program: "",
   employment_type: "",
+  remote_scope: "",
   country: "",
+  source_type: "",
   source: "",
   posted_within_days: "",
   remote_only: "",
 };
+export type JobFilterValues = typeof NO_FILTERS;
 
+/** Filters as the API expects them. "Anywhere" is the absence of a condition there. */
+export function filterQuery(values: JobFilterValues) {
+  const picked = Object.fromEntries(Object.keys(NO_FILTERS).map((key) => [key, values[key as keyof JobFilterValues]])) as JobFilterValues;
+  return { ...picked, market: values.market === "anywhere" ? "" : values.market };
+}
+
+/** The same for a JSON body, which has typed values. */
+export function filterBody(values: JobFilterValues) {
+  const { experience_level, employment_type, remote_scope, posted_within_days, remote_only, early_career, graduate_program, ...text } = filterQuery(values);
+  return {
+    ...text,
+    experience_level: experience_level || null,
+    employment_type: employment_type || null,
+    remote_scope: remote_scope || null,
+    posted_within_days: Number(posted_within_days) || null,
+    remote_only: remote_only === "true",
+    early_career: early_career === "true",
+    graduate_program: graduate_program === "true",
+  };
+}
+
+const MARKETS = [
+  ["india", "India and remote for India"],
+  ["in_india", "Workplace in India"],
+  ["remote_india", "Remote, open to India"],
+  ["anywhere", "Anywhere"],
+];
 const PERIODS = [
   ["1", "Last 24 hours"],
   ["3", "Last 3 days"],
   ["7", "Last 7 days"],
   ["30", "Last 30 days"],
 ];
+const SOURCE_TYPES = [
+  ["direct", "Employers directly"],
+  ["aggregator", "Job boards"],
+];
+const CHECKBOXES = [
+  ["early_career", "Early career"],
+  ["graduate_program", "Graduate programmes"],
+  ["remote_only", "Remote only"],
+] as const;
+
+const asOptions = (names: string[] = []) => names.map((name) => [name, name]);
 
 interface Props {
   values: JobFilterValues;
   facets?: JobFacets;
-  /** Demo jobs have neither a source nor a publication date. */
-  demo?: boolean;
   onChange: (changes: Partial<JobFilterValues>) => void;
 }
 
-export function JobFilterFields({ values, facets, demo, onChange }: Props) {
+export function JobFilterFields({ values, facets, onChange }: Props) {
+  const choice = (key: keyof JobFilterValues, label: string, any: string | null, options: string[][]) => (
+    <Field label={label}>
+      {(field) => (
+        <Select {...field} value={values[key]} onChange={(event) => onChange({ [key]: event.target.value })}>
+          {any && <option value="">{any}</option>}
+          {options.map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+  const text = (key: "title" | "company" | "location", label: string, placeholder: string) => (
+    <Field label={label}>{(field) => <DebouncedInput {...field} placeholder={placeholder} value={values[key]} onChange={(value) => onChange({ [key]: value })} />}</Field>
+  );
   return (
     <>
-      <Field label="Job title">
-        {(field) => <DebouncedInput {...field} placeholder="Any title" value={values.title} onChange={(title) => onChange({ title })} />}
-      </Field>
-      <Field label="Company">
-        {(field) => <DebouncedInput {...field} placeholder="Any company" value={values.company} onChange={(company) => onChange({ company })} />}
-      </Field>
-      <Field label="Location">
-        {(field) => <DebouncedInput {...field} placeholder="City or country" value={values.location} onChange={(location) => onChange({ location })} />}
-      </Field>
-      <Field label="Category">
-        {(field) => (
-          <Select {...field} value={values.category} onChange={(event) => onChange({ category: event.target.value })}>
-            <option value="">All categories</option>
-            {facets?.categories.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label="Experience level">
-        {(field) => (
-          <Select {...field} value={values.experience_level} onChange={(event) => onChange({ experience_level: event.target.value })}>
-            <option value="">Any level</option>
-            {EXPERIENCE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {LEVEL_LABELS[level]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label="Employment type">
-        {(field) => (
-          <Select {...field} value={values.employment_type} onChange={(event) => onChange({ employment_type: event.target.value })}>
-            <option value="">Any type</option>
-            {EMPLOYMENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {EMPLOYMENT_LABELS[type]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field label="Country">
-        {(field) => (
-          <Select {...field} value={values.country} onChange={(event) => onChange({ country: event.target.value })}>
-            <option value="">All countries</option>
-            {facets?.countries.map((country) => (
-              <option key={country}>{country}</option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      {!demo && (
-        <>
-          <Field label="Source">
-            {(field) => (
-              <Select {...field} value={values.source} onChange={(event) => onChange({ source: event.target.value })}>
-                <option value="">All sources</option>
-                {facets?.sources.map((source) => (
-                  <option key={source}>{source}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Date posted">
-            {(field) => (
-              <Select {...field} value={values.posted_within_days} onChange={(event) => onChange({ posted_within_days: event.target.value })}>
-                <option value="">Any time</option>
-                {PERIODS.map(([days, label]) => (
-                  <option key={days} value={days}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </>
-      )}
-      <label className="flex h-10 items-center gap-2.5 self-end text-sm font-semibold">
-        <input type="checkbox" className="size-4 accent-primary" checked={values.remote_only === "true"} onChange={(event) => onChange({ remote_only: event.target.checked ? "true" : "" })} />
-        Remote only
-      </label>
+      {choice("market", "Where you can work", null, MARKETS)}
+      {choice("city", "City in India", "All cities", asOptions(facets?.cities))}
+      {choice("state", "State", "All states", asOptions(facets?.states))}
+      {choice("experience_level", "Experience level", "Any level", EXPERIENCE_LEVELS.map((level) => [level, LEVEL_LABELS[level]]))}
+      {choice("employment_type", "Employment type", "Any type", EMPLOYMENT_TYPES.map((type) => [type, EMPLOYMENT_LABELS[type]]))}
+      {choice("source_type", "Published by", "Employers and job boards", SOURCE_TYPES)}
+      {choice("source", "Source", "All sources", asOptions(facets?.sources))}
+      {choice("posted_within_days", "Date posted", "Any time", PERIODS)}
+      {text("title", "Job title", "Any title")}
+      {text("company", "Company", "Any company")}
+      {text("location", "Location", "City, region or country")}
+      {choice("category", "Category", "All categories", asOptions(facets?.categories))}
+      {choice("remote_scope", "Remote eligibility", "Any", Object.entries(SCOPE_LABELS))}
+      {values.market === "anywhere" && choice("country", "Country", "All countries", asOptions(facets?.countries))}
+      <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:col-span-2 lg:col-span-4">
+        <legend className="sr-only">More conditions</legend>
+        {CHECKBOXES.map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2.5 text-sm font-semibold">
+            <input type="checkbox" className="size-4 accent-primary" checked={values[key] === "true"} onChange={(event) => onChange({ [key]: event.target.checked ? "true" : "" })} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
     </>
   );
 }

@@ -8,8 +8,8 @@ import { useGenerate } from "@/lib/queries";
 import { EmptyState } from "./states";
 import { Button } from "./ui/button";
 
-export function GenerateButton({ label = "Update matches", demo = false }: { label?: string; demo?: boolean }) {
-  const generate = useGenerate(demo);
+export function GenerateButton({ label = "Update matches" }: { label?: string }) {
+  const generate = useGenerate();
   return (
     <Button onClick={() => generate.mutate()} loading={generate.isPending}>
       {!generate.isPending && <RefreshCw aria-hidden />} {generate.isPending ? "Matching jobs…" : label}
@@ -17,11 +17,11 @@ export function GenerateButton({ label = "Update matches", demo = false }: { lab
   );
 }
 
-export function StaleNotice({ demo }: { demo?: boolean }) {
+export function StaleNotice() {
   return (
     <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-primary-soft px-5 py-4">
       <p className="text-sm font-medium">Your profile, ranking weights or the available jobs changed since these matches were calculated.</p>
-      <GenerateButton demo={demo} />
+      <GenerateButton />
     </div>
   );
 }
@@ -42,10 +42,10 @@ export function NeedsProfile() {
   );
 }
 
-export function NeedsMatches({ demo }: { demo?: boolean }) {
+export function NeedsMatches() {
   return (
-    <EmptyState icon={Sparkles} title="No matches calculated yet" action={<GenerateButton label="Find my matches" demo={demo} />}>
-      Your profile is ready. Compare it with the {demo ? "demo jobs" : "current jobs"} to get your recommendations.
+    <EmptyState icon={Sparkles} title="No matches calculated yet" action={<GenerateButton label="Find my matches" />}>
+      Your profile is ready. Compare it with the current jobs to get your recommendations.
     </EmptyState>
   );
 }

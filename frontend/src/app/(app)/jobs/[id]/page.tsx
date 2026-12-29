@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { ApplyButton, JobBadges, SourceLink } from "@/components/job-card";
+import { ApplyButton, CareersLink, JobBadges, SourceLink } from "@/components/job-card";
 import { ExplanationCard } from "@/components/match/explanation-card";
 import { EvidenceCard, RequirementsCard, ScoreBreakdown } from "@/components/match/match-cards";
 import { ScoreRing } from "@/components/score-ring";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { dateLabel, EMPLOYMENT_LABELS, LEVEL_LABELS, matchLabel, REMOTE_LABELS, salaryLabel, timeAgo, yearsLabel } from "@/lib/format";
+import { dateLabel, eligibilityLabel, EMPLOYMENT_LABELS, isDirect, LEVEL_LABELS, matchLabel, REMOTE_LABELS, salaryLabel, SOURCE_TYPE_LABELS, timeAgo, yearsLabel } from "@/lib/format";
 import { useInvalidateMatches, useMe } from "@/lib/queries";
 import type { JobDetail, MatchAnalysis } from "@/lib/types";
 
@@ -70,7 +70,7 @@ export default function JobPage() {
         <div className="space-y-5">
           {!job.is_active && <ClosedNotice job={job} />}
           <JobHeader job={job} score={analysis.data?.match.score} />
-          {!job.is_demo && <ListingFacts job={job} />}
+          <ListingFacts job={job} />
           {analysis.data ? (
             <Analysis data={analysis.data} />
           ) : (
@@ -131,7 +131,6 @@ function JobHeader({ job, score }: { job: JobDetail; score?: number }) {
           {years && <Badge>{years}</Badge>}
           <Badge>{job.category}</Badge>
         </div>
-        {job.is_demo && <p className="mt-3 text-[13px] text-muted-foreground">Synthetic demo data. This is not a real vacancy and you cannot apply for it.</p>}
         {(job.original_application_url || job.is_owner) && (
           <div className="mt-5 flex flex-wrap gap-2">
             <ApplyButton job={job} />
@@ -150,6 +149,7 @@ function JobHeader({ job, score }: { job: JobDetail; score?: number }) {
             )}
           </div>
         )}
+        <ApplicationNote job={job} />
       </div>
       {score !== undefined && (
         <div className="flex items-center gap-4 sm:flex-col sm:gap-2 sm:pr-3">
@@ -158,6 +158,23 @@ function JobHeader({ job, score }: { job: JobDetail; score?: number }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** Where an application happens. Nothing is ever submitted from here. */
+function ApplicationNote({ job }: { job: JobDetail }) {
+  if (!job.source_type || !job.is_active) return null;
+  return (
+    <div className="mt-4 max-w-xl space-y-1 text-[13px] leading-relaxed text-muted-foreground">
+      <p>
+        {isDirect(job)
+          ? `You apply on the employer's own page, which runs on ${job.source_name}. The employer may ask you to register there.`
+          : `This link leads to ${job.source_name}, a third-party job board. It may ask you to register before it forwards you to the employer.`}{" "}
+        JobMatch AI does not send applications or your resume.
+      </p>
+      {job.link_status === "broken" && <p className="font-medium text-warning">This link did not work when it was last checked. Look for the job on the employer&apos;s careers page.</p>}
+      <CareersLink job={job} />
+    </div>
   );
 }
 
@@ -180,13 +197,16 @@ function ListingFacts({ job }: { job: JobDetail }) {
   const others = job.sources.filter((source) => source.is_active && source.source_url !== job.source_url);
   const facts: [string, React.ReactNode][] = [
     ["Source", <SourceLink key="source" job={job} />],
+    ["Published by", job.source_type ? SOURCE_TYPE_LABELS[job.source_type] : "Added by you"],
+    ["Open to candidates in India", eligibilityLabel(job)],
+    ["Department", job.department ?? "Not stated"],
     [job.source_date_is_update ? "Updated by the source" : "Published", job.source_published_at ? dateLabel(job.source_published_at) : "Not stated"],
     ["Discovered here", dateLabel(job.first_seen_at)],
     ["Last verified", job.last_verified_at ? timeAgo(job.last_verified_at) : "Not verified"],
     ["Salary", salaryLabel(job) ?? "Not stated"],
     ["Work mode", job.remote_status ? REMOTE_LABELS[job.remote_status] : "Not stated"],
     ["Employment type", job.employment_type ? EMPLOYMENT_LABELS[job.employment_type] : "Not stated"],
-    ["Experience", [job.experience_level && LEVEL_LABELS[job.experience_level], yearsLabel(job)].filter(Boolean).join(", ") || "Not stated"],
+    ["Experience", [job.experience_level && LEVEL_LABELS[job.experience_level], job.is_graduate_program && "graduate programme", yearsLabel(job)].filter(Boolean).join(", ") || "Not stated"],
   ];
   return (
     <Card>

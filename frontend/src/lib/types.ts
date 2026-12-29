@@ -1,6 +1,6 @@
 /** Mirrors the Pydantic schemas in backend/app/schemas. */
 
-export const EXPERIENCE_LEVELS = ["intern", "entry", "mid", "senior", "lead"] as const;
+export const EXPERIENCE_LEVELS = ["intern", "entry", "junior", "mid", "senior", "lead"] as const;
 export const EMPLOYMENT_TYPES = [
   "full_time",
   "part_time",
@@ -10,6 +10,8 @@ export const EMPLOYMENT_TYPES = [
 ] as const;
 export const EDUCATION_LEVELS = ["none", "diploma", "bachelor", "master", "phd"] as const;
 
+export type RemoteScope = "worldwide" | "home" | "countries" | "unknown";
+export type SourceType = "DIRECT_EMPLOYER" | "ATS_EMPLOYER" | "JOB_AGGREGATOR";
 export type RemoteStatus = "remote" | "hybrid" | "onsite";
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -20,6 +22,7 @@ export interface User {
   name: string;
   email: string;
   is_admin: boolean;
+  email_verified: boolean;
   created_at: string;
 }
 
@@ -30,7 +33,12 @@ export interface EducationItem {
   year: string;
 }
 
+/** Only professional experience counts towards the years of experience. */
+export type ExperienceKind = "professional" | "internship" | "research" | "academic";
+export type Confidence = "high" | "medium" | "low";
+
 export interface ExperienceItem {
+  kind: ExperienceKind;
   title: string;
   company: string;
   period: string;
@@ -56,6 +64,8 @@ export interface ProfileUpdate {
   preferred_roles: string[];
   preferred_locations: string[];
   open_to_remote: boolean;
+  preferred_job_types: EmploymentType[];
+  strict_experience: boolean;
 }
 
 export interface Profile extends ProfileUpdate {
@@ -66,6 +76,9 @@ export interface Profile extends ProfileUpdate {
   resume_uploaded_at: string | null;
   updated_at: string;
   is_matchable: boolean;
+  experience_summary: { professional_months: number; internship_months: number; research_months: number };
+  /** Reliability of each extracted section. Empty after the profile was saved. */
+  extraction_confidence: Record<string, Confidence>;
 }
 
 export interface ResumeUpload {
@@ -81,10 +94,17 @@ export interface Job {
   /** Null values are not stated by the source. */
   location: string | null;
   countries: string[];
+  city_names: string[];
   remote_status: RemoteStatus | null;
+  /** Who a remote job is open to. */
+  remote_scope: RemoteScope | null;
+  /** Null if the listing does not say. */
+  india_eligible: boolean | null;
   category: string;
   experience_level: ExperienceLevel | null;
   employment_type: EmploymentType | null;
+  is_graduate_program: boolean;
+  department: string | null;
   min_years: number | null;
   max_years: number | null;
   required_skills: string[];
@@ -95,6 +115,10 @@ export interface Job {
   salary_period: string | null;
   salary_text: string | null;
   source_name: string;
+  /** Null for jobs that a user added. */
+  source_type: SourceType | null;
+  ats_provider: string | null;
+  employer_careers_url: string | null;
   external_job_id: string | null;
   source_url: string | null;
   original_application_url: string | null;
@@ -106,11 +130,12 @@ export interface Job {
   last_verified_at: string | null;
   expires_at: string | null;
   is_active: boolean;
-  is_demo: boolean;
+  link_status: "ok" | "broken" | null;
 }
 
 export interface JobListing {
   source_name: string;
+  source_type: SourceType;
   source_url: string;
   application_url: string;
   published_at: string | null;
@@ -140,6 +165,8 @@ export interface JobFacets {
   categories: string[];
   locations: string[];
   countries: string[];
+  cities: string[];
+  states: string[];
   sources: string[];
 }
 
@@ -150,6 +177,7 @@ export interface JobSourceInfo {
   name: string;
   homepage: string;
   coverage: string;
+  source_type: SourceType;
   status: ProviderStatus;
   supports_live_search: boolean;
   active_jobs: number;
@@ -173,10 +201,39 @@ export interface CatalogueStatistics {
   new_last_24_hours: number;
   new_last_7_days: number;
   remote_jobs: number;
-  demo_jobs: number;
+  in_india_jobs: number;
+  remote_india_jobs: number;
+  remote_unknown_jobs: number;
+  direct_employer_jobs: number;
+  aggregator_jobs: number;
+  early_career_jobs: number;
+  employers: number;
+  last_success_at: string | null;
+  by_city: NamedCount[];
+  by_employment_type: NamedCount[];
   by_category: NamedCount[];
   by_country: NamedCount[];
   by_source: NamedCount[];
+}
+
+export interface Company {
+  company: string;
+  careers_url: string;
+  ats: string | null;
+  sector: string;
+  note: string;
+  status: "unverified" | "active" | "not_found" | "failing" | "watchlist";
+  relevant_jobs: number;
+}
+
+export interface CompanyBoard extends Company {
+  id: number;
+  identifier: string | null;
+  enabled: boolean;
+  error: string | null;
+  published_jobs: number;
+  verified_at: string | null;
+  last_checked_at: string | null;
 }
 
 export interface LiveSearchResult {
@@ -226,6 +283,7 @@ export interface SearchInterpretation {
   employment_type: EmploymentType | null;
   location: string | null;
   remote: boolean;
+  graduate_program: boolean;
   /** Explains which inferred conditions were dropped, if any. */
   relaxation: string | null;
 }
@@ -276,11 +334,23 @@ export interface MatchResult {
   education_compatibility: "meets" | "below" | "not_specified";
   education_detail: string;
   semantic_similarity: number;
+  priorities: PriorityPoint[];
+}
+
+/** A reason to list a recommendation earlier. Not part of the match score. */
+export interface PriorityPoint {
+  key: string;
+  label: string;
+  points: number;
+  maximum: number;
+  detail: string;
 }
 
 export interface Recommendation {
   job: Job;
   score: number;
+  rank_score: number;
+  priorities: PriorityPoint[];
   skill_match_percent: number | null;
   experience_compatibility: Compatibility;
   matched_skills: string[];
@@ -375,5 +445,17 @@ export interface UserSettings {
   ai_explanations_enabled: boolean;
   ranking_weights: RankingWeights;
   uses_default_weights: boolean;
+  ranking_priorities: Record<"india_location" | "experience_level" | "employer_source" | "freshness", number>;
   llm_available: boolean;
+  llm_status: "ready" | "missing_key" | "unusable" | "switched_off";
+  llm_provider: string | null;
+  llm_model: string | null;
+  /** Name of the environment variable that is missing, never a value. */
+  llm_setting: string | null;
+}
+
+export interface MessageResponse {
+  detail: string;
+  /** A development server without an email provider stored the message locally. */
+  local_outbox: boolean;
 }

@@ -22,8 +22,7 @@ export const useProfile = () =>
 export const useSettings = () =>
   useQuery({ queryKey: ["settings"], queryFn: () => api<UserSettings>("/account/settings") });
 
-export const useFacets = (demo = false) =>
-  useQuery({ queryKey: ["facets", demo], queryFn: () => api<JobFacets>("/jobs/facets", { query: { demo } }) });
+export const useFacets = () => useQuery({ queryKey: ["facets"], queryFn: () => api<JobFacets>("/jobs/facets") });
 
 export const useStatistics = () =>
   useQuery({ queryKey: ["statistics"], queryFn: () => api<CatalogueStatistics>("/jobs/statistics") });
@@ -42,10 +41,10 @@ export function useInvalidateMatches() {
     );
 }
 
-export function useGenerate(demo = false) {
+export function useGenerate() {
   const invalidate = useInvalidateMatches();
   return useMutation({
-    mutationFn: () => api<GenerateResult>("/recommendations/generate", { method: "POST", query: { demo } }),
+    mutationFn: () => api<GenerateResult>("/recommendations/generate", { method: "POST" }),
     onSuccess: async (result) => {
       await invalidate();
       toast.success(

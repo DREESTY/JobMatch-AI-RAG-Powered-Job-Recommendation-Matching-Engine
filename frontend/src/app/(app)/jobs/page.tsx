@@ -6,8 +6,8 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { CatalogueSwitch, DemoNotice, NoRealJobs, SourcesLine } from "@/components/catalogue";
-import { JobFilterFields, NO_FILTERS } from "@/components/filters";
+import { CompanyDirectory, NoJobsYet, SourcesLine } from "@/components/catalogue";
+import { filterBody, filterQuery, JobFilterFields, NO_FILTERS } from "@/components/filters";
 import { JobCard } from "@/components/job-card";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
@@ -26,16 +26,22 @@ import { cn } from "@/lib/utils";
 const DEFAULTS = {
   ...NO_FILTERS,
   q: "",
-  demo: "",
   sort: "",
   page: "1",
 };
 const EXAMPLES = [
-  "Python Developer Intern in India",
-  "Data Analyst Intern in Bangalore",
-  "Machine Learning Engineer remote",
-  "Entry-level Software Engineer",
-  "AI Engineer in Europe",
+  "Python developer internship in Bengaluru",
+  "Data analyst fresher jobs in Hyderabad",
+  "AI engineer entry-level jobs in India",
+  "Junior backend developer in Pune",
+  "Remote machine learning jobs open to India",
+];
+/** Conditions that most searches here need, one click away. */
+const QUICK = [
+  { label: "Direct employers", on: { source_type: "direct" }, off: { source_type: "" } },
+  { label: "Early career", on: { early_career: "true" }, off: { early_career: "" } },
+  { label: "Internships", on: { employment_type: "internship" }, off: { employment_type: "" } },
+  { label: "Remote for India", on: { market: "remote_india" }, off: { market: NO_FILTERS.market } },
 ];
 const PAGE_SIZE = 12;
 
@@ -44,10 +50,10 @@ interface Results extends Page<Partial<SearchHit> & { job: Job }> {
 }
 
 async function loadJobs(state: typeof DEFAULTS, signal: AbortSignal): Promise<Results> {
-  const { q, sort, page, demo, remote_only, experience_level, employment_type, posted_within_days, ...text } = state;
+  const { q, sort, page } = state;
   if (q.trim().length < 2) {
     const result = await api<Page<Job>>("/jobs", {
-      query: { ...text, experience_level, employment_type, posted_within_days, remote_only, demo, sort: sort === "relevance" ? "" : sort, page, page_size: PAGE_SIZE },
+      query: { ...filterQuery(state), sort: sort === "relevance" || !sort ? "priority" : sort, page, page_size: PAGE_SIZE },
       signal,
     });
     return { ...result, items: result.items.map((job) => ({ job })) };
@@ -55,29 +61,15 @@ async function loadJobs(state: typeof DEFAULTS, signal: AbortSignal): Promise<Re
   return api<SearchResponse>("/jobs/search", {
     method: "POST",
     signal,
-    json: {
-      query: q,
-      sort: sort || "relevance",
-      page: Number(page) || 1,
-      page_size: PAGE_SIZE,
-      filters: {
-        ...text,
-        experience_level: experience_level || null,
-        employment_type: employment_type || null,
-        posted_within_days: Number(posted_within_days) || null,
-        remote_only: remote_only === "true",
-        demo: demo === "true",
-      },
-    },
+    json: { query: q, sort: sort || "relevance", page: Number(page) || 1, page_size: PAGE_SIZE, filters: filterBody(state) },
   });
 }
 
 export default function JobsPage() {
   const [state, setState] = useUrlState(DEFAULTS);
-  const demo = state.demo === "true";
   const me = useMe();
-  const facets = useFacets(demo);
-  const activeFilters = Object.keys(NO_FILTERS).filter((key) => state[key as keyof typeof NO_FILTERS]).length;
+  const facets = useFacets();
+  const activeFilters = Object.keys(NO_FILTERS).filter((key) => state[key as keyof typeof NO_FILTERS] !== NO_FILTERS[key as keyof typeof NO_FILTERS]).length;
   const [showFilters, setShowFilters] = useState(activeFilters > 0);
   const results = useQuery({
     queryKey: ["jobs", state],
@@ -101,23 +93,31 @@ export default function JobsPage() {
           )
         }
       />
-      {demo && <DemoNotice />}
       {/* The key resets the field when the query changes through an example or "back". */}
       <SearchBox key={state.q} query={state.q} busy={results.isFetching} onSearch={(q) => setState({ q, sort: "" })} />
-      {!demo && <SourcesLine />}
+      <SourcesLine />
 
       <div className="mt-5 mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
             <SlidersHorizontal aria-hidden /> Filters {activeFilters > 0 && `(${activeFilters})`}
           </Button>
-          <CatalogueSwitch demo={demo} onChange={(value) => setState({ ...NO_FILTERS, demo: value ? "true" : "" })} />
+          <div role="group" aria-label="Quick filters" className="flex flex-wrap gap-2">
+            {QUICK.map(({ label, on, off }) => {
+              const active = Object.entries(on).every(([key, value]) => state[key as keyof typeof DEFAULTS] === value);
+              return (
+                <button key={label} type="button" aria-pressed={active} onClick={() => setState(active ? off : on)} className={cn("rounded-full border px-3 py-1.5 text-[13px] font-semibold", active ? "border-primary bg-primary-soft text-primary-hover" : "bg-card text-muted-foreground hover:bg-muted")}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
           Sort by
-          <Select className="h-8 w-auto text-foreground" value={state.sort || (state.q ? "relevance" : "newest")} onChange={(event) => setState({ sort: event.target.value })}>
-            {state.q && <option value="relevance">Relevance</option>}
-            <option value="newest">{demo ? "Newest" : "Date posted"}</option>
+          <Select className="h-8 w-auto text-foreground" value={state.sort || (state.q ? "relevance" : "priority")} onChange={(event) => setState({ sort: event.target.value })}>
+            {state.q ? <option value="relevance">Relevance</option> : <option value="priority">Best for India, early career first</option>}
+            <option value="newest">Date posted</option>
             <option value="title">Title</option>
             <option value="company">Company</option>
           </Select>
@@ -125,7 +125,7 @@ export default function JobsPage() {
       </div>
       {showFilters && (
         <Card className="mb-6 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
-          <JobFilterFields values={state} facets={facets.data} demo={demo} onChange={setState} />
+          <JobFilterFields values={state} facets={facets.data} onChange={setState} />
           <Button variant="ghost" className="self-end" onClick={() => setState(NO_FILTERS)}>
             Clear filters
           </Button>
@@ -141,9 +141,9 @@ export default function JobsPage() {
           {results.data.interpretation && <Interpretation value={results.data.interpretation} />}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">
-              {plural(results.data.total, demo ? "demo job" : "job")}
+              {plural(results.data.total, "job")}
             </p>
-            {!demo && me.data && state.q.trim().length >= 2 && <LiveSearch query={state.q} />}
+            {me.data && state.q.trim().length >= 2 && <LiveSearch query={state.q} />}
           </div>
           {results.data.items.length ? (
             <div className={cn("grid gap-4 md:grid-cols-2 xl:grid-cols-3", results.isPlaceholderData && "opacity-60")}>
@@ -153,14 +153,15 @@ export default function JobsPage() {
                 </JobCard>
               ))}
             </div>
-          ) : !demo && facets.data && !facets.data.categories.length ? (
-            <NoRealJobs onShowDemo={() => setState({ ...NO_FILTERS, demo: "true" })} />
+          ) : facets.data && !facets.data.categories.length ? (
+            <NoJobsYet />
           ) : (
-            <EmptyState icon={SearchX} title="No jobs found" action={<Button onClick={() => setState({ ...DEFAULTS, demo: state.demo })}>Show all jobs</Button>}>
+            <EmptyState icon={SearchX} title="No jobs found" action={<Button onClick={() => setState(DEFAULTS)}>Show all jobs</Button>}>
               Try other words or remove a filter.
             </EmptyState>
           )}
           <Pagination page={results.data.page} pageSize={results.data.page_size} total={results.data.total} onChange={(page) => setState({ page: String(page) })} />
+          <CompanyDirectory />
         </>
       )}
     </>
@@ -231,6 +232,7 @@ function Interpretation({ value }: { value: SearchInterpretation }) {
     value.employment_type && EMPLOYMENT_LABELS[value.employment_type],
     value.location,
     value.remote && "Remote",
+    value.graduate_program && "Graduate programme",
   ].filter(Boolean) as string[];
   if (!parts.length) return null;
   return (

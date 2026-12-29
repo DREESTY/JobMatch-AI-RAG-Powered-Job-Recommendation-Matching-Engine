@@ -4,8 +4,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
+import { PASSWORD_HINT } from "@/components/auth-layout";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState, Skeleton } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
@@ -23,6 +25,15 @@ const WEIGHT_LABELS: Record<keyof RankingWeights, string> = {
   location: "Location",
   level: "Seniority level",
 };
+
+const PRIORITY_LABELS = { india_location: "India location", experience_level: "Level and type", employer_source: "Employer source", freshness: "Freshness" };
+
+const LLM_STATUS = {
+  ready: { label: "AI available", tone: "success" },
+  missing_key: { label: "API key missing", tone: "warning" },
+  unusable: { label: "Not usable", tone: "danger" },
+  switched_off: { label: "Switched off", tone: "neutral" },
+} as const;
 
 export default function SettingsPage() {
   const me = useMe();
@@ -99,14 +110,41 @@ function MatchingSettings({ settings }: { settings: UserSettings }) {
         </div>
       </Card>
       <Card>
-        <CardHeader title="AI explanations" />
+        <CardHeader title="Order of recommendations" description="Points added to the score to decide the order. They are listed separately for each job, and the operator of this server sets them." />
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {Object.entries(PRIORITY_LABELS).map(([key, label]) => (
+            <div key={key}>
+              <dt className="text-[13px] text-muted-foreground">{label}</dt>
+              <dd className="font-bold tabular-nums">up to {settings.ranking_priorities[key as keyof typeof PRIORITY_LABELS]}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <Card>
+        <CardHeader title="AI explanations" action={<Badge tone={LLM_STATUS[settings.llm_status].tone}>{LLM_STATUS[settings.llm_status].label}</Badge>} />
+        {settings.llm_provider && (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Provider: <span className="font-semibold text-foreground">{settings.llm_provider}</span> · Model: <span className="font-semibold text-foreground">{settings.llm_model}</span>
+          </p>
+        )}
+        {settings.llm_status !== "ready" && (
+          <p role="note" className="mb-5 rounded-xl bg-warning-soft px-4 py-3 text-sm">
+            {settings.llm_status === "missing_key" ? (
+              <>
+                No API key is set, so explanations are rule-based. The operator can set <code className="font-semibold">{settings.llm_setting}</code> on the server.
+              </>
+            ) : settings.llm_status === "unusable" ? (
+              "The AI provider is set up incorrectly on the server, so explanations are rule-based."
+            ) : (
+              "AI is switched off on this server, so explanations are rule-based."
+            )}
+          </p>
+        )}
         <label className="flex items-start justify-between gap-6">
           <span className="text-sm leading-relaxed">
             <span className="font-semibold">Allow AI-written match explanations</span>
             <span className="mt-1 block text-muted-foreground">
-              {settings.llm_available
-                ? "When you ask for one, your profile and the job are sent to the configured AI provider, without your name, email or phone number."
-                : "This server has no AI provider configured, so explanations are rule-based. Scores never depend on AI-written text."}
+              When you ask for one, your profile and the job are sent to the AI provider, without your name, email or phone number. Every explanation is labelled as AI-generated or rule-based. Scores never depend on the AI.
             </span>
           </span>
           <Switch
@@ -149,7 +187,7 @@ function AccountForm({ user }: { user: User }) {
         <Field label="Name">
           {(field) => <Input {...field} required maxLength={120} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />}
         </Field>
-        <Field label="Email">
+        <Field label="Email" hint={user.email_verified ? "Confirmed." : "Not confirmed yet."}>
           {(field) => <Input {...field} required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />}
         </Field>
         {emailChanged && (
@@ -188,7 +226,7 @@ function PasswordForm() {
         <Field label="Current password" error={wrong ? errorMessage(change.error) : undefined}>
           {(field) => <Input {...field} required name="current_password" type="password" autoComplete="current-password" />}
         </Field>
-        <Field label="New password" hint="At least 8 characters." error={change.error && !wrong ? errorMessage(change.error) : undefined}>
+        <Field label="New password" hint={PASSWORD_HINT} error={change.error && !wrong ? ((change.error instanceof ApiError && change.error.fields.new_password) || errorMessage(change.error)) : undefined}>
           {(field) => <Input {...field} required minLength={8} maxLength={128} name="new_password" type="password" autoComplete="new-password" />}
         </Field>
         <div className="sm:col-span-2">

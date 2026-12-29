@@ -87,6 +87,24 @@ export function ScoreBreakdown({ match }: { match: MatchResult }) {
           </li>
         ))}
       </ul>
+      {match.priorities.length > 0 && (
+        <section className="mt-6 border-t pt-5 text-sm">
+          <h3 className="font-bold">Order of your recommendations</h3>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">These points only move the job up the list. They are not part of the score.</p>
+          <ul className="mt-3 space-y-2">
+            {match.priorities.map((part) => (
+              <li key={part.key} className="flex items-baseline justify-between gap-4">
+                <span>
+                  <span className="font-semibold">{part.label}</span> <span className="text-muted-foreground">{part.detail}</span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums">
+                  +{part.points} <span className="font-medium text-muted-foreground">of {part.maximum}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <dl className="mt-6 space-y-3 border-t pt-5 text-sm">
         <div className="flex items-start justify-between gap-4">
           <div>

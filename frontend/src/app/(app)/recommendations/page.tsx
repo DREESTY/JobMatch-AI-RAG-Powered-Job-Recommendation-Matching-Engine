@@ -1,10 +1,11 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { SearchX } from "lucide-react";
+import { SearchX, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 
-import { CatalogueSwitch, DemoNotice, NoRealJobs } from "@/components/catalogue";
-import { JobFilterFields, NO_FILTERS } from "@/components/filters";
+import { NoJobsYet } from "@/components/catalogue";
+import { filterQuery, JobFilterFields, NO_FILTERS } from "@/components/filters";
 import { RecommendationCard } from "@/components/job-card";
 import { GenerateButton, NeedsMatches, NeedsProfile, StaleNotice } from "@/components/match-status";
 import { PageHeader } from "@/components/page-header";
@@ -22,21 +23,23 @@ import { cn } from "@/lib/utils";
 
 const DEFAULTS = {
   ...NO_FILTERS,
-  demo: "",
+  // Jobs that cannot be taken from India are left out before the matching.
+  market: "anywhere",
   min_score: "",
   page: "1",
 };
 
 export default function RecommendationsPage() {
   const [filters, setFilters] = useUrlState(DEFAULTS);
-  const demo = filters.demo === "true";
-  const facets = useFacets(demo);
+  const facets = useFacets();
   const profile = useProfile();
   const query = useQuery({
     queryKey: ["recommendations", filters],
-    queryFn: ({ signal }) => api<RecommendationPage>("/recommendations", { query: filters, signal }),
+    queryFn: ({ signal }) => api<RecommendationPage>("/recommendations", { query: { ...filterQuery(filters), min_score: filters.min_score, page: filters.page }, signal }),
     placeholderData: keepPreviousData,
   });
+  const active = Object.entries(DEFAULTS).filter(([key, value]) => key !== "page" && filters[key as keyof typeof DEFAULTS] !== value).length;
+  const [showFilters, setShowFilters] = useState(active > 0);
   const generated = Boolean(query.data?.generated_at);
 
   return (
@@ -44,13 +47,9 @@ export default function RecommendationsPage() {
       <title>Recommended jobs · JobMatch AI</title>
       <PageHeader
         title="Recommended jobs"
-        description="The jobs that fit your profile best. Scores describe fit, not the chance of being hired."
-        action={generated && !query.data?.is_stale ? <GenerateButton demo={demo} /> : undefined}
+        description="Jobs that fit your profile, with those in India, at your level and direct from employers first. Scores describe fit, not the chance of being hired."
+        action={generated && !query.data?.is_stale ? <GenerateButton /> : undefined}
       />
-      <div className="mb-5">
-        <CatalogueSwitch demo={demo} onChange={(value) => setFilters({ ...DEFAULTS, demo: value ? "true" : "" })} />
-      </div>
-      {demo && <DemoNotice />}
       {query.isPending || profile.isPending ? (
         <LoadingCards className="h-80" />
       ) : query.isError ? (
@@ -58,16 +57,20 @@ export default function RecommendationsPage() {
       ) : !generated ? (
         !profile.data?.is_matchable ? (
           <NeedsProfile />
-        ) : !demo && facets.data && !facets.data.categories.length ? (
-          <NoRealJobs onShowDemo={() => setFilters({ ...DEFAULTS, demo: "true" })} />
+        ) : facets.data && !facets.data.categories.length ? (
+          <NoJobsYet />
         ) : (
-          <NeedsMatches demo={demo} />
+          <NeedsMatches />
         )
       ) : (
         <>
-          {query.data.is_stale && <StaleNotice demo={demo} />}
+          {query.data.is_stale && <StaleNotice />}
+          <Button variant="outline" size="sm" className="mb-5" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontal aria-hidden /> Filters {active > 0 && `(${active})`}
+          </Button>
+          {showFilters && (
           <Card className="mb-6 grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
-            <JobFilterFields values={filters} facets={facets.data} demo={demo} onChange={setFilters} />
+            <JobFilterFields values={filters} facets={facets.data} onChange={setFilters} />
             <Field label="Minimum score">
               {(field) => (
                 <Select {...field} value={filters.min_score} onChange={(event) => setFilters({ min_score: event.target.value })}>
@@ -80,10 +83,11 @@ export default function RecommendationsPage() {
                 </Select>
               )}
             </Field>
-            <Button variant="ghost" className="self-end" onClick={() => setFilters({ ...DEFAULTS, demo: filters.demo })}>
+            <Button variant="ghost" className="self-end" onClick={() => setFilters(DEFAULTS)}>
               Clear filters
             </Button>
           </Card>
+          )}
           <p className="mb-4 text-sm font-semibold text-muted-foreground" aria-live="polite">
             {plural(query.data.total, "recommendation")}
           </p>
@@ -94,7 +98,7 @@ export default function RecommendationsPage() {
               ))}
             </div>
           ) : (
-            <EmptyState icon={SearchX} title="No recommendation matches these filters" action={<Button onClick={() => setFilters({ ...DEFAULTS, demo: filters.demo })}>Clear filters</Button>}>
+            <EmptyState icon={SearchX} title="No recommendation matches these filters" action={<Button onClick={() => setFilters(DEFAULTS)}>Clear filters</Button>}>
               Try a lower minimum score or fewer filters.
             </EmptyState>
           )}

@@ -105,7 +105,7 @@ export default function LandingPage() {
       <section className="mx-auto max-w-6xl px-5 py-20 text-center">
         <h2 className="text-3xl font-extrabold">Start with the resume you have</h2>
         <p className="mx-auto mt-4 max-w-lg text-muted-foreground">
-          The included job catalogue is synthetic demo data and labelled as such. You can add real jobs by CSV, by hand or from a public job board.
+          Jobs come straight from employers&apos; own job boards and from public job boards, with India first. Every one links to the original listing.
         </p>
         <Button asChild size="lg" className="mt-8">
           <Link href="/register">Create an account</Link>

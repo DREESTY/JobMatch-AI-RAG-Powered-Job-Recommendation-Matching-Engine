@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Lock, RefreshCw } from "lucide-react";
+import { ExternalLink, Lock, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
@@ -11,12 +11,12 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Select } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { plural, timeAgo } from "@/lib/format";
+import { externalUrl, plural, timeAgo } from "@/lib/format";
 import { useInvalidateMatches } from "@/lib/queries";
-import type { Page, ProviderAdmin, ProviderStatus, SyncRun } from "@/lib/types";
+import type { CompanyBoard, Page, ProviderAdmin, ProviderStatus, SyncRun } from "@/lib/types";
 
 const STATUS: Record<ProviderStatus, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   operational: { label: "Operational", tone: "success" },
@@ -60,7 +60,7 @@ export default function SourcesPage() {
       <title>Job sources · JobMatch AI</title>
       <PageHeader
         title="Job sources"
-        description="The job boards that real vacancies come from, and how their synchronisation is going."
+        description="Where vacancies come from, and how their synchronisation is going."
         action={
           providers.data && (
             <Button loading={sync.isPending} onClick={() => sync.mutate(null)}>
@@ -94,6 +94,7 @@ export default function SourcesPage() {
               </li>
             ))}
           </ul>
+          <CompanyBoards providers={providers.data} />
           <SyncLog providers={providers.data} />
         </>
       )}
@@ -126,6 +127,7 @@ function ProviderCard({ provider, busy, onSync, onToggle }: CardProps) {
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold">
             {provider.name}
             <Badge tone={status.tone}>{status.label}</Badge>
+            <Badge tone="outline">{provider.source_type === "JOB_AGGREGATOR" ? "Job board" : "Direct employers"}</Badge>
             {provider.running && <Badge tone="primary">Running</Badge>}
             {provider.overdue && !provider.running && <Badge tone="warning">Overdue</Badge>}
           </h2>
@@ -172,6 +174,136 @@ function ProviderCard({ provider, busy, onSync, onToggle }: CardProps) {
           </a>
         </Button>
       </div>
+    </Card>
+  );
+}
+
+const BOARD_STATUS: Record<CompanyBoard["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  active: { label: "Active", tone: "success" },
+  unverified: { label: "Not checked yet", tone: "neutral" },
+  failing: { label: "Failing", tone: "warning" },
+  not_found: { label: "Board not found", tone: "danger" },
+  watchlist: { label: "Careers page only", tone: "neutral" },
+};
+
+/** The employers whose own job boards are read. */
+function CompanyBoards({ providers }: { providers: ProviderAdmin[] }) {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const boards = useQuery({ queryKey: ["admin", "companies"], queryFn: () => api<CompanyBoard[]>("/admin/jobs/companies") });
+  const names = Object.fromEntries(providers.map((provider) => [provider.key, provider.name]));
+  const done = () => queryClient.invalidateQueries({ queryKey: ["admin", "companies"] });
+  const onError = (error: unknown) => toast.error(errorMessage(error));
+  const change = useMutation({
+    mutationFn: ({ id, enabled }: { id: number; enabled?: boolean }) =>
+      enabled === undefined ? api<CompanyBoard>(`/admin/jobs/companies/${id}/verify`, { method: "POST" }) : api<CompanyBoard>(`/admin/jobs/companies/${id}`, { method: "PUT", json: { enabled } }),
+    onSuccess: done,
+    onError,
+  });
+  const add = useMutation({
+    mutationFn: (json: object) => api<CompanyBoard>("/admin/jobs/companies", { method: "POST", json }),
+    onSuccess: async (board) => {
+      toast.success(`${board.company} added with ${plural(board.published_jobs, "published job")}`);
+      setAdding(false);
+      await done();
+    },
+    onError,
+  });
+  const shown = boards.data?.filter((board) => board.company.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  return (
+    <Card className="mt-5">
+      <CardHeader
+        title="Employers"
+        description="Job boards that employers publish themselves. A board is checked before it is added."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Input aria-label="Find an employer" placeholder="Find an employer" className="w-44" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+              <Plus aria-hidden /> Add employer
+            </Button>
+          </div>
+        }
+      />
+      {adding && (
+        <form
+          className="mb-6 grid items-end gap-4 rounded-xl bg-background p-4 sm:grid-cols-2 lg:grid-cols-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add.mutate(Object.fromEntries(new FormData(event.currentTarget)));
+          }}
+        >
+          <Field label="Employer">{(field) => <Input {...field} name="company" required maxLength={200} />}</Field>
+          <Field label="System">
+            {(field) => (
+              <Select {...field} name="ats">
+                {providers
+                  .filter((provider) => provider.source_type !== "JOB_AGGREGATOR")
+                  .map((provider) => (
+                    <option key={provider.key} value={provider.key}>
+                      {provider.name}
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Board identifier">{(field) => <Input {...field} name="identifier" required maxLength={100} placeholder="from the board's address" />}</Field>
+          <Field label="Careers page (optional)">{(field) => <Input {...field} name="careers_url" type="url" maxLength={2000} />}</Field>
+          <Button type="submit" loading={add.isPending}>
+            Check and add
+          </Button>
+        </form>
+      )}
+      {boards.isPending ? (
+        <Skeleton className="h-40" />
+      ) : boards.isError ? (
+        <p role="alert" className="text-sm text-danger">
+          {errorMessage(boards.error)}
+        </p>
+      ) : (
+        <div className="relative max-h-[460px] overflow-auto" tabIndex={0} role="region" aria-label="Employers">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="sticky top-0 bg-card text-[13px] text-muted-foreground">
+              <tr className="border-b">
+                {["Employer", "System", "Status", "Published", "Imported", "Checked", ""].map((title) => (
+                  <th key={title} scope="col" className="py-2 pr-4 font-semibold">
+                    {title || <span className="sr-only">Actions</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shown.map((board) => (
+                <tr key={board.id}>
+                  <td className="py-2.5 pr-4">
+                    <a href={externalUrl(board.careers_url)} target="_blank" rel="noopener" className="font-semibold hover:text-primary hover:underline">
+                      {board.company}
+                    </a>
+                    {(board.error || board.note) && <span className="block max-w-80 text-[13px] text-muted-foreground">{board.error || board.note}</span>}
+                  </td>
+                  <td className="py-2.5 pr-4">{board.ats ? (names[board.ats] ?? board.ats) : "–"}</td>
+                  <td className="py-2.5 pr-4">
+                    <Badge tone={BOARD_STATUS[board.status].tone}>{BOARD_STATUS[board.status].label}</Badge>
+                  </td>
+                  <td className="py-2.5 pr-4 tabular-nums">{board.ats ? board.published_jobs : "–"}</td>
+                  <td className="py-2.5 pr-4 tabular-nums">{board.ats ? board.relevant_jobs : "–"}</td>
+                  <td className="py-2.5 pr-4 whitespace-nowrap">{board.last_checked_at ? timeAgo(board.last_checked_at) : "–"}</td>
+                  <td className="py-2.5">
+                    {board.ats && (
+                      <span className="flex items-center justify-end gap-2">
+                        <Button variant="ghost" size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: board.id })} aria-label={`Check ${board.company}`}>
+                          Check
+                        </Button>
+                        <Switch aria-label={`Read ${board.company}`} checked={board.enabled} disabled={change.isPending} onCheckedChange={(enabled) => change.mutate({ id: board.id, enabled })} />
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
