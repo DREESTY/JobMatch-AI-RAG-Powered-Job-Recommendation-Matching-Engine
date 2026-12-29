@@ -1,6 +1,7 @@
 """Thin wrapper around a LangChain chat model with validated, structured output."""
 
 import logging
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Literal, Protocol, TypeVar
@@ -29,7 +30,9 @@ class LLMError(Exception):
 class LLMClient(Protocol):
     model_name: str
 
-    def generate(self, prompt: PromptValue, schema: type[T]) -> T: ...
+    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
+        """The answer and the name of the model that gave it."""
+        ...
 
 
 class LangChainClient:
@@ -38,7 +41,7 @@ class LangChainClient:
         self._chat_model = chat_model
         self._max_retries = max_retries
 
-    def generate(self, prompt: PromptValue, schema: type[T]) -> T:
+    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
         structured = self._chat_model.with_structured_output(schema)
         retrying = Retrying(
             stop=stop_after_attempt(self._max_retries + 1),
@@ -48,11 +51,11 @@ class LangChainClient:
             reraise=True,
         )
         try:
-            return retrying(self._attempt, structured, prompt, schema)
+            return retrying(self._attempt, structured, prompt, schema), self.model_name
         except Exception as exc:
             # The message may contain request details, so only the type is logged.
             cause = exc.__cause__ or exc
-            logger.warning("LLM request failed: %s", type(cause).__name__)
+            logger.warning("LLM %s failed: %s", self.model_name, type(cause).__name__)
             raise LLMError(type(cause).__name__) from exc
 
     @staticmethod
@@ -66,6 +69,30 @@ class LangChainClient:
         if result is None:
             raise ValueError("The model returned no structured output")
         return result if isinstance(result, schema) else schema.model_validate(result)
+
+
+class ClientWithBackup:
+    """Asks a second model if the first fails, for example because it is overloaded.
+
+    The first model gets one attempt. After a failure it is left alone for a while, so that
+    not every user waits for its timeout.
+    """
+
+    PAUSE_SECONDS = 300
+
+    def __init__(self, first: LLMClient, backup: LLMClient):
+        self.model_name = first.model_name
+        self._first = first
+        self._backup = backup
+        self._paused_until = float("-inf")
+
+    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
+        if time.monotonic() >= self._paused_until:
+            try:
+                return self._first.generate(prompt, schema)
+            except LLMError:
+                self._paused_until = time.monotonic() + self.PAUSE_SECONDS
+        return self._backup.generate(prompt, schema)
 
 
 class _Permanent(Exception):
@@ -125,11 +152,19 @@ def build_llm_client(settings: Settings) -> LLMClient | None:
     if settings.llm_provider == "google_genai":
         assert settings.gemini_api_key is not None
         options["google_api_key"] = settings.gemini_api_key.get_secret_value()
+    backup = settings.llm_backup
     try:
         from langchain.chat_models import init_chat_model
 
-        model = init_chat_model(settings.llm_model, model_provider=settings.llm_provider, **options)
+        def client(name: str, retries: int) -> LangChainClient:
+            model = init_chat_model(name, model_provider=settings.llm_provider, **options)
+            return LangChainClient(model, name, retries)
+
+        if backup is None:
+            return client(settings.llm_model, settings.llm_max_retries)
+        return ClientWithBackup(
+            client(settings.llm_model, 0), client(backup, settings.llm_max_retries)
+        )
     except Exception as exc:  # unknown provider, missing integration package or key
         logger.error("LLM provider %s is unusable: %s", settings.llm_provider, type(exc).__name__)
         return None
-    return LangChainClient(model, settings.llm_model, settings.llm_max_retries)

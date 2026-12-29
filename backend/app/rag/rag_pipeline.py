@@ -119,7 +119,7 @@ def explain_match(
         {"resume": resume_text, "job": job_text, "match": _match_context(match, evidence)}
     )
     try:
-        content = llm.generate(prompt, ExplanationContent)
+        content, model = llm.generate(prompt, ExplanationContent)
     except LLMError:
         fallback.notice = "The AI provider is unavailable, so this is the rule-based explanation."
         return fallback
@@ -127,7 +127,7 @@ def explain_match(
     if not grounded.summary.strip() or not grounded.strengths + grounded.concerns:
         fallback.notice = "The AI answer failed validation, so this is the rule-based explanation."
         return fallback
-    return Explanation(**grounded.model_dump(), generated_by="llm", model=llm.model_name)
+    return Explanation(**grounded.model_dump(), generated_by="llm", model=model)
 
 
 def _resume_context(profile: CandidateProfile) -> str:

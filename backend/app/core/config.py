@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr | None = None
     email_from: str = ""
 
+    # Sign-in with Google. Without credentials, email and password work as they are.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_redirect_uri: str = ""
+
     embedding_provider: Literal["sentence-transformers", "hashing"] = "sentence-transformers"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
@@ -56,6 +61,8 @@ class Settings(BaseSettings):
 
     llm_provider: str = "google_genai"
     llm_model: str = "gemini-3.8-flash"
+    # Answers when the first model is overloaded, out of quota or gone. "none" switches it off.
+    llm_fallback_model: str = ""
     gemini_api_key: SecretStr | None = None
     llm_timeout_seconds: float = Field(default=30, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
@@ -117,6 +124,13 @@ class Settings(BaseSettings):
             raise ValueError("must be the address of the website, e.g. https://jobs.example.com")
         return value.rstrip("/")
 
+    @field_validator("google_redirect_uri")
+    @classmethod
+    def _callback_address(cls, value: str) -> str:
+        if value and not re.fullmatch(r"https?://[^\s/?#@]+/api/auth/google/callback", value):
+            raise ValueError("must end with /api/auth/google/callback and have no query")
+        return value
+
     @field_validator("jooble_domain")
     @classmethod
     def _official_domain(cls, value: str) -> str:
@@ -176,6 +190,22 @@ class Settings(BaseSettings):
     @property
     def email_configured(self) -> bool:
         return self.resend_api_key is not None and bool(self.email_from)
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id) and self.google_client_secret is not None
+
+    @property
+    def google_callback_url(self) -> str:
+        """On the address of the website, which passes /api on, so that cookies are first-party."""
+        return self.google_redirect_uri or f"{self.app_base_url}/api/auth/google/callback"
+
+    @property
+    def llm_backup(self) -> str | None:
+        """The second model, if there is one."""
+        default = "gemini-3.5-flash-lite" if self.llm_provider == "google_genai" else "none"
+        model = self.llm_fallback_model or default
+        return None if model in {"none", self.llm_model} else model
 
     @property
     def llm_configured(self) -> bool:

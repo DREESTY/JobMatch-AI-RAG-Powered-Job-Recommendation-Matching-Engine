@@ -39,6 +39,11 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Sign-in with Google, optional. The redirect address is derived from APP_BASE_URL.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       # Also set here, because users can search these job boards directly.
       - key: ADZUNA_APP_ID
         sync: false

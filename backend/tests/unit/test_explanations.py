@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import Settings
-from app.llm.client import LangChainClient, LLMError, build_llm_client
+from app.llm.client import ClientWithBackup, LangChainClient, LLMError, build_llm_client
 from app.models import CandidateProfile, Job
 from app.rag.embeddings import build_embedding_service
 from app.rag.rag_pipeline import explain_match, find_evidence, rule_based_explanation
@@ -71,7 +71,7 @@ class FakeLLM:
         self.prompts.append(prompt.to_string())
         if self.error:
             raise self.error
-        return self.answer
+        return self.answer, self.model_name
 
 
 def content(**overrides) -> ExplanationContent:
@@ -203,7 +203,7 @@ def test_client_retries_transient_and_invalid_answers():
     valid = content().model_dump()
     model = FakeChatModel(TimeoutError(), None, {"summary": 1}, valid)
     result = LangChainClient(model, "m", max_retries=3).generate(None, ExplanationContent)
-    assert result == content()
+    assert result == (content(), "m")
     assert model.calls == 4
 
 
@@ -234,13 +234,40 @@ def test_no_client_without_an_api_key(monkeypatch):
 
 
 def test_gemini_client_is_built_from_settings():
-    client = build_llm_client(make_settings(gemini_api_key="not-a-real-key", llm_model="gemini-x"))
+    client = build_llm_client(
+        make_settings(gemini_api_key="k", llm_model="gemini-x", llm_fallback_model="none")
+    )
     assert isinstance(client, LangChainClient)
     assert client.model_name == "gemini-x"
 
 
 def test_unusable_provider_disables_the_llm_instead_of_crashing():
     assert build_llm_client(make_settings(llm_provider="no_such_provider")) is None
+
+
+def test_gemini_has_a_backup_model_by_default():
+    client = build_llm_client(make_settings(gemini_api_key="k"))
+    assert isinstance(client, ClientWithBackup)
+    assert client.model_name == "gemini-3.8-flash"
+    assert make_settings(llm_provider="openai").llm_backup is None
+
+
+def test_overloaded_model_is_replaced_and_left_alone_for_a_while(profile, job, match):
+    first, backup = FakeLLM(error=LLMError("503")), FakeLLM(content())
+    backup.model_name = "backup-model"
+    client = ClientWithBackup(first, backup)
+    for _ in range(2):
+        explanation = explain_match(profile, job, match, [], client)
+        assert (explanation.generated_by, explanation.model) == ("llm", "backup-model")
+    assert (len(first.prompts), len(backup.prompts)) == (1, 2)
+    client._paused_until = 0.0
+    explain_match(profile, job, match, [], client)
+    assert len(first.prompts) == 2
+
+
+def test_rules_explain_if_both_models_fail(profile, job, match):
+    client = ClientWithBackup(FakeLLM(error=LLMError("503")), FakeLLM(error=LLMError("429")))
+    assert explain_match(profile, job, match, [], client).generated_by == "rules"
 
 
 def test_namespace_answers_are_validated():
