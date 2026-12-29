@@ -198,6 +198,8 @@ test("a forgotten password can be replaced once", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByRole("link", { name: "Forgot password?" }).click();
+  // The login page has a field named "Email" too.
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
   await screenshot(page, "forgot-password");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send link" }).click();
