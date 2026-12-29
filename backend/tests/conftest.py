@@ -15,7 +15,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.deps import get_session_factory
 from app.core import security
 from app.core.config import Settings, get_settings
-from app.core.rate_limit import live_search_limiter, login_limiter, search_limiter
+from app.core.rate_limit import (
+    live_search_limiter,
+    login_limiter,
+    reset_address_limiter,
+    reset_client_limiter,
+    search_limiter,
+    token_limiter,
+)
 from app.database.session import Base, build_engine, get_db
 from app.llm.client import get_llm_client
 from app.main import create_app
@@ -99,6 +106,8 @@ def app(settings, session_factory, retriever):
     login_limiter._failures.clear()
     search_limiter.clear()
     live_search_limiter.clear()
+    for limiter in (reset_address_limiter, reset_client_limiter, token_limiter):
+        limiter.clear()
     return application
 
 

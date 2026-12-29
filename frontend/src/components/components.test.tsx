@@ -4,7 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Explanation, MatchResult } from "@/lib/types";
-import { job, mockApi, profile, renderWithQuery } from "@/test/utils";
+import { employerJob, mockApi, profile, renderWithQuery } from "@/test/utils";
 
 import { DebouncedInput } from "./filters";
 import { RecommendationCard } from "./job-card";
@@ -44,7 +44,22 @@ describe("ProfileForm", () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.json).toMatchObject({ skills: ["Python", "SQL", "Docker"], experience: [], open_to_remote: false });
-    expect(calls[0]?.json).not.toHaveProperty("email");
+    // The server rejects fields that it computes itself.
+    for (const field of ["email", "experience_summary", "extraction_confidence"]) expect(calls[0]?.json).not.toHaveProperty(field);
+  });
+
+  it("shows how reliably the resume was read and saves the matching preferences", async () => {
+    const calls = mockApi({ "PUT /api/resume/profile": () => ({ body: profile }) });
+    renderWithQuery(<ProfileForm profile={profile} />);
+    expect(screen.getByText("Read reliably")).toBeInTheDocument();
+    expect(screen.getByText("Little found")).toBeInTheDocument();
+    expect(screen.getByLabelText("Years of experience")).toHaveAccessibleDescription(/1 year 2 months, plus 3 months of internships/);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Internship" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Only recommend jobs at my level" }));
+    await userEvent.selectOptions(screen.getByLabelText("Kind"), "internship");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.json).toMatchObject({ preferred_job_types: ["internship"], strict_experience: true, experience: [{ kind: "internship" }] });
   });
 
   it("discards changes", async () => {
@@ -56,18 +71,20 @@ describe("ProfileForm", () => {
 });
 
 describe("RecommendationCard", () => {
-  it("shows score, skills, compatibility, demo label and a working link", () => {
+  it("shows score, skills, compatibility, priorities and a working link", () => {
     render(
       <RecommendationCard
-        item={{ job, score: 78.4, skill_match_percent: 50, experience_compatibility: "strong", matched_skills: ["SQL"], missing_skills: ["Excel"], created_at: job.first_seen_at }}
+        item={{ job: employerJob, rank_score: 92.4, priorities: [{ key: "india_location", label: "India", points: 10, maximum: 10, detail: "The workplace is in India" }, { key: "employer_source", label: "Source", points: 0, maximum: 4, detail: "Unused" }], score: 78.4, skill_match_percent: 50, experience_compatibility: "strong", matched_skills: ["SQL"], missing_skills: ["Excel"], created_at: employerJob.first_seen_at }}
       />,
     );
     expect(screen.getByRole("img", { name: "Match score 78 out of 100, Strong match" })).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: "Required skills matched" })).toHaveAttribute("aria-valuenow", "50");
-    expect(screen.getByText("DEMO")).toBeInTheDocument();
+    expect(screen.getByText("Direct employer")).toBeInTheDocument();
+    expect(screen.getByText("Listed earlier because:").parentElement).toHaveTextContent(/because: the workplace is in India$/);
+    expect(screen.getByRole("link", { name: "All jobs at Northwind Labs" })).toHaveAttribute("href", employerJob.employer_careers_url);
     expect(screen.getByText("Experience fits")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /View details of Data Analyst/ })).toHaveAttribute("href", "/jobs/7");
-    expect(screen.queryByRole("link", { name: /Apply/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /View details of Data Analyst/ })).toHaveAttribute("href", "/jobs/9");
+    expect(screen.getByRole("link", { name: /^Apply/ })).toHaveAttribute("href", employerJob.original_application_url);
   });
 });
 

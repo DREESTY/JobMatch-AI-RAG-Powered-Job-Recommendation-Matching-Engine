@@ -24,6 +24,15 @@ def test_ingested_jobs_are_stored_and_indexed(client, retriever):
     assert client.get("/api/health").json()["indexed_jobs"] == 5
 
 
+def test_own_jobs_pass_the_india_filters(client):
+    ingest_csv(client)
+    client.post("/api/jobs", json=job_payload(title="Tester", location="Pune, India"))
+    in_pune = client.get("/api/jobs", params={"market": "in_india", "city": "Pune"}).json()["items"]
+    tester = next(job for job in in_pune if job["title"] == "Tester")
+    assert tester["india_eligible"] is True and tester["city_names"] == ["Pune"]
+    assert "Tester" in titles(search(client, "tester", filters={"market": "india"}))
+
+
 def test_reimporting_skips_duplicates(client):
     ingest_csv(client)
     assert ingest_csv(client).json()["duplicates"] == 5
@@ -104,16 +113,6 @@ def test_shared_jobs_are_visible_to_all_but_not_deletable(client, db, retriever)
     assert client.delete(f"/api/jobs/{job['id']}").status_code == 403
 
 
-def test_demo_jobs_are_seeded_once_and_labelled(client, db, retriever):
-    created = job_service.seed_demo_jobs(db, retriever)
-    assert created >= 100
-    assert job_service.seed_demo_jobs(db, retriever) == 0
-    assert client.get("/api/jobs").json()["total"] == 0  # never mixed with real jobs
-    page = client.get("/api/jobs", params={"page_size": 50, "demo": True}).json()
-    assert page["total"] == created
-    assert all(job["is_demo"] for job in page["items"])
-
-
 def test_list_filters_sorting_and_pagination(client):
     ingest_csv(client)
 
@@ -176,3 +175,20 @@ def test_search_includes_match_scores_for_candidates(ready_client):
 def test_empty_catalogue(client):
     assert client.get("/api/jobs").json()["total"] == 0
     assert search(client, "python").json()["total"] == 0
+
+
+def test_search_prefers_the_right_occupation_to_the_right_place(client):
+    support = "Answer questions of our customers by phone and email and document every case."
+    backend = "Develop REST services with Python and PostgreSQL and write tests for them."
+    for title, location, description in (
+        ("Junior Support Engineer", "Pune, India", support),
+        ("Junior Backend Engineer", "Chennai, India", backend),
+    ):
+        payload = job_payload(title=title, location=location, description=description)
+        assert client.post("/api/jobs", json=payload | {"experience_level": "junior"}).is_success
+    result = search(client, "Junior backend developer in Pune").json()
+    assert result["items"][0]["job"]["title"] == "Junior Backend Engineer"
+    assert "No close match in Pune" in result["interpretation"]["relaxation"]
+    # A role that nobody offers still leaves the jobs that meet the conditions.
+    other = search(client, "Junior astronaut in Pune").json()
+    assert other["interpretation"]["relaxation"] is None

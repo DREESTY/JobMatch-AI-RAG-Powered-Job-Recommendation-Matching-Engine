@@ -4,7 +4,7 @@ from app.core.errors import UnprocessableError
 from app.jobs.csv_import import parse_csv
 from app.jobs.preprocessing import build_job, classify_category, html_to_text
 from app.schemas.jobs import JobCreate
-from app.services.job_service import DEMO_JOBS_PATH, interpret_query
+from app.services.job_service import interpret_query
 from tests.builders import JOBS_CSV, job_payload
 
 
@@ -110,17 +110,6 @@ Nice to have:
         markup = "&lt;p&gt;We &amp;amp; you&lt;/p&gt;&lt;ul&gt;&lt;li&gt;SQL&lt;/li&gt;&lt;/ul&gt;"
         assert html_to_text(markup) == "We & you\n\n- SQL"
         assert html_to_text("<script>alert(1)</script><p>Safe</p>") == "Safe"
-
-
-def test_demo_dataset_is_valid_varied_and_labelled():
-    parsed = parse_csv(DEMO_JOBS_PATH.read_bytes())
-    assert parsed.errors == []
-    jobs = [build_job(job, source="demo") for job in parsed.jobs]
-    assert len(jobs) >= 100
-    assert len({job.category for job in jobs}) >= 10
-    assert {job.experience_level for job in jobs} == {"intern", "entry", "mid", "senior", "lead"}
-    assert len({job.content_hash for job in jobs}) == len(jobs)
-    assert all(job.company.endswith("(Demo)") for job in jobs)
 
 
 class TestQueryInterpretation:

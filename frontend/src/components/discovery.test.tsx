@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,7 @@ import JobPage from "@/app/(app)/jobs/[id]/page";
 import JobsPage from "@/app/(app)/jobs/page";
 import SourcesPage from "@/app/(app)/sources/page";
 import type { JobDetail, ProviderAdmin } from "@/lib/types";
-import { job, mockApi, realJob, renderWithQuery, statistics } from "@/test/utils";
+import { employerJob, job, mockApi, realJob, renderWithQuery, statistics } from "@/test/utils";
 
 import { AppShell } from "./app-shell";
 import { JobCard } from "./job-card";
@@ -19,10 +19,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 
-const facets = { categories: ["Analytics"], locations: [], countries: ["India"], sources: ["Himalayas"] };
+const facets = { categories: ["Analytics"], locations: [], countries: ["India"], cities: ["Pune"], states: ["Maharashtra"], sources: ["Himalayas"] };
 const found = (items: unknown[], total = items.length) => ({ body: { items, total, page: 1, page_size: 12 } });
 const guest = () => ({ status: 401, body: { detail: "Log in", code: "unauthorized" } });
-const user = { id: 1, name: "A", email: "a@example.com", is_admin: false, created_at: "2026-01-01T00:00:00Z" };
+const user = { id: 1, name: "A", email: "a@example.com", is_admin: false, email_verified: true, created_at: "2026-01-01T00:00:00Z" };
 const base = {
   "GET /api/auth/me": () => ({ body: user }),
   "GET /api/jobs/facets": () => ({ body: facets }),
@@ -38,12 +38,13 @@ beforeEach(() => {
 describe("JobCard", () => {
   it("shows source, dates and the unchanged application link of a real job", () => {
     renderWithQuery(<JobCard job={realJob} />);
-    expect(screen.getByText("Real job")).toBeInTheDocument();
-    expect(screen.queryByText("DEMO")).not.toBeInTheDocument();
+    expect(screen.getByText("Job board")).toBeInTheDocument();
+    expect(screen.getByText("Open worldwide")).toBeInTheDocument();
     expect(screen.getByText(/^Verified/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Himalayas/ })).toHaveAttribute("href", realJob.source_url);
-    const apply = screen.getByRole("link", { name: "Apply for Data Analyst at Northwind Labs on Himalayas" });
+    const apply = screen.getByRole("link", { name: "Apply for Data Analyst at Northwind Labs, on Himalayas" });
     expect(apply).toHaveAttribute("href", realJob.original_application_url);
+    expect(apply).toHaveTextContent("Apply via job board");
     expect(apply).toHaveAttribute("target", "_blank");
     expect(apply.getAttribute("rel")).toContain("noopener");
   });
@@ -54,11 +55,10 @@ describe("JobCard", () => {
     expect(screen.queryByText("Remote")).not.toBeInTheDocument();
   });
 
-  it("offers no application for demo, closed or unsafe listings", () => {
-    const url = realJob.original_application_url;
+  it("offers no application for closed or unsafe listings", () => {
     renderWithQuery(
       <>
-        <JobCard job={{ ...job, original_application_url: url }} />
+        <JobCard job={job} />
         <JobCard job={{ ...realJob, is_active: false }} />
         <JobCard job={{ ...realJob, original_application_url: "javascript:alert(1)" }} />
       </>,
@@ -74,33 +74,31 @@ describe("Find jobs", () => {
     renderWithQuery(<JobsPage />);
     expect(await screen.findByRole("article")).toBeInTheDocument();
     const query = new URLSearchParams(calls.find((call) => call.url.startsWith("/api/jobs?"))!.url.split("?")[1]);
-    expect(Object.fromEntries(query)).toMatchObject({ source: "Himalayas", posted_within_days: "7", remote_only: "true", country: "India", page: "2" });
-    expect(query.has("demo")).toBe(false);
+    expect(Object.fromEntries(query)).toMatchObject({ market: "india", sort: "priority", source: "Himalayas", posted_within_days: "7", remote_only: "true", country: "India", page: "2" });
     expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
   });
 
-  it("explains missing real jobs instead of showing demo jobs", async () => {
+  it("says when there are no jobs yet", async () => {
     mockApi({
       ...base,
       "GET /api/auth/me": guest,
-      "GET /api/jobs/facets": () => ({ body: { categories: [], locations: [], countries: [], sources: [] } }),
+      "GET /api/jobs/facets": () => ({ body: { categories: [], locations: [], countries: [], cities: [], states: [], sources: [] } }),
       "GET /api/jobs": () => found([]),
     });
     renderWithQuery(<JobsPage />);
-    expect(
-      await screen.findByText("No real jobs have been synchronized yet. Connect a job provider or run a synchronization to discover current opportunities."),
-    ).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "View demo data" }));
-    expect(navigation.replace.mock.calls[0]?.[0]).toContain("demo=true");
+    expect(await screen.findByText(/No jobs have been synchronised yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
-  it("marks demo mode clearly", async () => {
-    navigation.search = "demo=true";
-    const calls = mockApi({ ...base, "GET /api/jobs": () => found([job]) });
+  it("starts with India and can be widened", async () => {
+    navigation.search = "market=anywhere&source_type=direct&early_career=true";
+    const calls = mockApi({ ...base, "GET /api/jobs": () => found([employerJob]) });
     renderWithQuery(<JobsPage />);
-    expect(within(await screen.findByRole("article")).getByText("DEMO")).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("not vacancies");
-    expect(calls.some((call) => call.url.startsWith("/api/jobs?") && call.url.includes("demo=true"))).toBe(true);
+    await screen.findByRole("article");
+    const query = new URLSearchParams(calls.find((call) => call.url.startsWith("/api/jobs?"))!.url.split("?")[1]);
+    expect(query.has("market")).toBe(false);
+    expect(Object.fromEntries(query)).toMatchObject({ source_type: "direct", early_career: "true", sort: "priority" });
+    expect(screen.getByRole("button", { name: "Direct employers" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows errors with a way to retry", async () => {
@@ -120,6 +118,8 @@ describe("Find jobs", () => {
     });
     renderWithQuery(<JobsPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Search job boards now" }));
+    // Empty choices have to be null in the body, which is typed.
+    expect(calls.find((call) => call.url === "/api/jobs/search")?.json).toMatchObject({ filters: { market: "india", experience_level: null, remote_scope: null, early_career: false } });
     await waitFor(() => expect(calls.find((call) => call.url === "/api/jobs/search/live")?.json).toEqual({ query: "data analyst" }));
   });
 });
@@ -140,6 +140,28 @@ describe("AppShell", () => {
   });
 });
 
+describe("Unconfirmed email address", () => {
+  it("is pointed out without blocking anything", async () => {
+    const calls = mockApi({
+      ...base,
+      "GET /api/auth/me": () => ({ body: { ...user, email_verified: false } }),
+      "GET /api/jobs": () => found([realJob]),
+      "POST /api/auth/resend-verification": () => ({ status: 202, body: { detail: "Sent.", local_outbox: false } }),
+    });
+    renderWithQuery(
+      <AppShell>
+        <JobsPage />
+      </AppShell>,
+    );
+    expect(await screen.findByText(/Please confirm/)).toHaveTextContent("a@example.com");
+    expect(await screen.findByRole("article")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send again" }));
+    await waitFor(() => expect(calls.some((call) => call.url === "/api/auth/resend-verification")).toBe(true));
+    await userEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(screen.queryByText(/Please confirm/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Job page", () => {
   const detail: JobDetail = { ...realJob, description: "Build reports.", description_is_excerpt: true, inactive_reason: null, sources: [], education_level: "none", education_requirement: "", is_owner: false };
 
@@ -153,6 +175,23 @@ describe("Job page", () => {
     expect(screen.getByRole("link", { name: /^Apply/ })).toHaveAttribute("href", detail.original_application_url);
   });
 
+  it("says who published a job and where the application happens", async () => {
+    mockApi({ "GET /api/auth/me": guest, "GET /api/jobs/8": () => ({ body: { ...detail, ...employerJob, department: "Insights", link_status: "broken" } }) });
+    renderWithQuery(<JobPage />);
+    expect(await screen.findByText(/You apply on the employer's own page/)).toHaveTextContent("may ask you to register");
+    expect(screen.getByText("Published by").nextSibling).toHaveTextContent("Employer's website");
+    expect(screen.getByText("Open to candidates in India").nextSibling).toHaveTextContent("Workplace in India");
+    expect(screen.getByText("Department").nextSibling).toHaveTextContent("Insights");
+    expect(screen.getByText(/did not work when it was last checked/)).toBeInTheDocument();
+  });
+
+  it("does not present unknown eligibility as a yes", async () => {
+    mockApi({ "GET /api/auth/me": guest, "GET /api/jobs/8": () => ({ body: { ...detail, remote_scope: "unknown", india_eligible: null } }) });
+    renderWithQuery(<JobPage />);
+    expect(await screen.findByText(/a third-party job board\./)).toBeInTheDocument();
+    expect(screen.getByText("Open to candidates in India").nextSibling).toHaveTextContent("Not stated by the listing");
+  });
+
   it("says when a vacancy is closed", async () => {
     mockApi({ "GET /api/auth/me": guest, "GET /api/jobs/8": () => ({ body: { ...detail, is_active: false, inactive_reason: "expired" } }) });
     renderWithQuery(<JobPage />);
@@ -163,17 +202,37 @@ describe("Job page", () => {
 
 describe("Job sources", () => {
   const provider: ProviderAdmin = {
-    key: "adzuna", name: "Adzuna", homepage: "https://www.adzuna.com", coverage: "Many countries", status: "awaiting_configuration",
+    key: "adzuna", name: "Adzuna", homepage: "https://www.adzuna.com", coverage: "Many countries", source_type: "JOB_AGGREGATOR", status: "awaiting_configuration",
     supports_live_search: true, active_jobs: 0, last_success_at: null, enabled: true, configured: false, missing_settings: ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"],
     documentation: "https://developer.adzuna.com", terms: "https://developer.adzuna.com", sync_interval_hours: 12, running: false, overdue: false,
     next_sync_at: null, consecutive_failures: 0, inactive_jobs: 0, last_run: null,
   }; // prettier-ignore
   const ready: ProviderAdmin = { ...provider, key: "arbeitnow", name: "Arbeitnow", status: "operational", configured: true, missing_settings: [] };
 
+  const board = {
+    id: 1, company: "Acme", careers_url: "https://acme.example/careers", ats: "arbeitnow", sector: "", note: "", status: "active", relevant_jobs: 3,
+    identifier: "acme", enabled: true, error: null, published_jobs: 40, verified_at: null, last_checked_at: null,
+  }; // prettier-ignore
+
+  it("lists employers and switches one off", async () => {
+    const calls = mockApi({
+      "GET /api/admin/jobs/providers": () => ({ body: [ready] }),
+      "GET /api/admin/jobs/sync/logs": () => found([]),
+      "GET /api/admin/jobs/companies": () => ({ body: [board, { ...board, id: 2, company: "Tata", ats: null, status: "watchlist" }] }),
+      "PUT /api/admin/jobs/companies/1": () => ({ body: { ...board, enabled: false } }),
+    });
+    renderWithQuery(<SourcesPage />);
+    expect(await screen.findByText("Careers page only")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Read Tata" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Read Acme" }));
+    await waitFor(() => expect(calls.find((call) => call.method === "PUT")?.json).toEqual({ enabled: false }));
+  });
+
   it("names missing settings and starts a synchronisation", async () => {
     const calls = mockApi({
       "GET /api/admin/jobs/providers": () => ({ body: [provider, ready] }),
       "GET /api/admin/jobs/sync/logs": () => found([]),
+      "GET /api/admin/jobs/companies": () => ({ body: [] }),
       "POST /api/admin/jobs/sync": () => ({ status: 202, body: { started: ["arbeitnow"] } }),
       "PUT /api/admin/jobs/providers/arbeitnow": () => ({ body: [provider, { ...ready, enabled: false, status: "disabled" }] }),
     });

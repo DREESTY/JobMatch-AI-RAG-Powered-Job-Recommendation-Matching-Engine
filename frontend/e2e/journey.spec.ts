@@ -1,3 +1,5 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -9,6 +11,8 @@ const PASSWORD = "correct-horse-battery";
 async function screenshot(page: Page, name: string) {
   if (!process.env.SCREENSHOTS) return;
   await page.getByRole("button", { name: "Close toast" }).evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
+  const later = page.getByRole("button", { name: "Later", exact: true });
+  if (await later.isVisible()) await later.click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: path.join(__dirname, "../../docs/screenshots", `${name}.png`) });
 }
@@ -29,6 +33,19 @@ async function uploadResume(page: Page) {
   await expect(page.getByText("sample-resume.pdf")).toBeVisible();
 }
 
+/**
+ * Without synchronised jobs, for example in CI, the test user imports some of their own.
+ * Only this user sees them. Returns whether that was necessary.
+ */
+async function ensureJobs(page: Page): Promise<boolean> {
+  const { active_jobs: open } = await (await page.request.get("/api/jobs/statistics")).json();
+  if (open) return false;
+  const buffer = readFileSync(path.join(__dirname, "fixtures", "jobs.csv"));
+  const response = await page.request.post("/api/jobs/ingest", { multipart: { file: { name: "jobs.csv", mimeType: "text/csv", buffer } } });
+  expect(await response.json()).toMatchObject({ created: 5 });
+  return true;
+}
+
 test("from registration to recommendations, analysis and skill gaps", async ({ page }) => {
   await page.goto("/");
   await screenshot(page, "landing");
@@ -44,19 +61,18 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   await expect(page.getByText("You have unsaved changes.")).toBeHidden();
   await screenshot(page, "profile");
 
+  const ownJobs = await ensureJobs(page);
+
   // Recommendations are ranked and lead with fitting jobs.
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/\/recommendations$/);
-  // The demo jobs are the same on every machine. Real ones come and go.
-  await page.getByRole("button", { name: "Demo data", exact: true }).click();
-  await expect(page.getByText("They are not vacancies.")).toBeVisible();
-  await page.getByRole("button", { name: "Find my matches" }).click();
   const cards = page.getByRole("article");
   await expect(cards.first()).toBeVisible();
-  await expect(cards.first()).toContainText(/Analyst/);
+  if (ownJobs) await expect(cards.first()).toContainText(/Analyst/);
   await screenshot(page, "recommendations");
 
   // Filters are applied and kept in the URL.
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Category").selectOption("Analytics");
   await expect(page).toHaveURL(/category=Analytics/);
   await expect(page.getByText(/^\d+ recommendations?$/)).toBeVisible();
@@ -76,15 +92,17 @@ test("from registration to recommendations, analysis and skill gaps", async ({ p
   await expect(page).toHaveURL(/category=Analytics/);
 
   await page.getByRole("link", { name: "Skill gaps" }).click();
-  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Skills that would raise your scores the most" })).toBeVisible();
   await screenshot(page, "skill-gaps");
 
   await page.getByRole("link", { name: "Dashboard" }).click();
-  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await expect(page.getByText("Average match score")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your best recent matches" })).toBeVisible();
   await screenshot(page, "dashboard");
+  if (process.env.SCREENSHOTS) {
+    await page.getByRole("heading", { name: "Jobs that are open now" }).evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await screenshot(page, "dashboard-jobs");
+  }
 
   // Log out, and back in to the page that was requested.
   await page.getByRole("button", { name: "Log out" }).click();
@@ -101,12 +119,12 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await register(page);
   await uploadResume(page);
 
+  const ownJobs = await ensureJobs(page);
   await page.getByRole("link", { name: "Find jobs" }).click();
-  await page.getByRole("button", { name: "Demo data", exact: true }).click();
   await page.getByLabel("Search jobs").fill("data analyst internships requiring SQL and Python");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Understood as")).toBeVisible();
-  await expect(page.getByRole("article").first()).toContainText("Data Analyst Intern");
+  await expect(page.getByRole("article").first()).toContainText(ownJobs ? "Data Analyst Intern" : /intern/i);
   await screenshot(page, "job-search");
 
   await page.getByRole("link", { name: "Add jobs" }).click();
@@ -126,6 +144,7 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await page.getByLabel("Location").fill("0.5");
   await page.getByRole("button", { name: "Save weights" }).click();
   await expect(page.getByRole("button", { name: "Restore defaults" })).toBeEnabled();
+  await page.getByRole("heading", { name: "AI explanations" }).scrollIntoViewIfNeeded();
   await screenshot(page, "settings");
   await page.getByRole("button", { name: "Restore defaults" }).click();
   await expect(page.getByRole("button", { name: "Restore defaults" })).toBeDisabled();
@@ -136,21 +155,18 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("visitors see real jobs or why there are none", async ({ page, request }) => {
+test("visitors see jobs or why there are none", async ({ page, request }) => {
   const { active_jobs: open } = await (await request.get("/api/jobs/statistics")).json();
   await page.goto("/jobs");
   await expect(page.getByRole("heading", { name: "Find jobs", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   if (!open) {
-    await expect(page.getByText(/No real jobs have been synchronized yet/)).toBeVisible();
+    await expect(page.getByText(/No jobs have been synchronised yet/)).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
-    await page.getByRole("button", { name: "View demo data" }).click();
-    await expect(page.getByRole("article").first()).toContainText("DEMO");
-    await expect(page.getByRole("link", { name: /^Apply/ })).toHaveCount(0);
     return;
   }
   const card = page.getByRole("article").first();
-  await expect(card).toContainText("Real job");
+  await expect(card).toContainText(/Direct employer|Job board/);
   const apply = card.getByRole("link", { name: /^Apply/ });
   await expect(apply).toHaveAttribute("href", /^https?:\/\//);
   await expect(apply).toHaveAttribute("target", "_blank");
@@ -158,6 +174,56 @@ test("visitors see real jobs or why there are none", async ({ page, request }) =
   await card.getByRole("link", { name: /View details/ }).click();
   await expect(page.getByText("Last verified")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Job description" })).toBeVisible();
+});
+
+test("a forgotten password can be replaced once", async ({ page }) => {
+  const email = await register(page);
+  await expect(page.getByText(/Please confirm/)).toBeVisible();
+  // Prints the last email of a development server, e.g. "docker compose exec -T backend python -m app.cli outbox".
+  const outbox = process.env.E2E_OUTBOX_COMMAND;
+  const lastLink = (route: string) => {
+    const mail = execSync(outbox!, { encoding: "utf8", cwd: path.join(__dirname, "../..") });
+    expect(mail).toContain(email);
+    return mail.match(new RegExp(`/${route}#token=[\\w-]+`))![0];
+  };
+  if (outbox) {
+    await page.goto(lastLink("verify-email"));
+    await expect(page.getByRole("heading", { name: "Email address confirmed" })).toBeVisible();
+    await page.getByRole("link", { name: "Continue" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText(/Please confirm/)).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await screenshot(page, "forgot-password");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  if (!outbox) return;
+
+  const link = lastLink("reset-password");
+  const replacement = "another-secret-42";
+  await page.goto(link);
+  await page.getByLabel("New password", { exact: true }).fill(replacement);
+  await page.getByLabel("Repeat new password").fill(replacement);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+  // A second use is refused.
+  await page.goto("/");
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "This link does not work" })).toBeVisible();
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Incorrect email or password.")).toBeVisible();
+  await page.getByLabel("Password").fill(replacement);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/(dashboard|profile)$/);
 });
 
 test("problems are explained", async ({ page }) => {

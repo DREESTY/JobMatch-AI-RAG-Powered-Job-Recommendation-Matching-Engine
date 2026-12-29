@@ -40,8 +40,8 @@ def test_experience_entries(result):
 
 
 def test_years_of_experience_and_level(result):
-    # 24 months plus 7 months.
-    assert result.profile.years_experience == 2.6
+    # The internship of 7 months is listed, but is not professional experience.
+    assert result.profile.years_experience == 2.0
     assert result.profile.experience_level == "mid"
 
 

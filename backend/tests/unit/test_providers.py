@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.jobs.providers import all_providers
+from app.jobs.providers.ats import AtsProvider
 from app.jobs.providers.base import ProviderClient, ProviderError
 from app.jobs.schemas import ProviderQuery, safe_external_url
 from tests.provider_payloads import (
@@ -56,7 +57,9 @@ def first(key, raw):
 
 
 def test_envelopes_cover_all_providers():
-    assert set(ENVELOPES) == set(all_providers(settings_with()))
+    providers = all_providers(settings_with())
+    boards = {key for key, item in providers.items() if isinstance(item, AtsProvider)}
+    assert set(ENVELOPES) == set(providers) - boards  # those have their own tests
 
 
 @every_provider

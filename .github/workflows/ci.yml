@@ -83,5 +83,7 @@ jobs:
         working-directory: frontend
       - run: npm run e2e
         working-directory: frontend
+        env:
+          E2E_OUTBOX_COMMAND: docker compose exec -T backend python -m app.cli outbox
       - if: failure()
         run: docker compose logs --tail 200

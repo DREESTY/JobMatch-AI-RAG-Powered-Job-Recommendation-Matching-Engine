@@ -1,0 +1,6 @@
+title,company,location,description,required_skills,preferred_skills,min_years,max_years,experience_level,employment_type,category
+Data Analyst,E2E Test Company,"Pune, India","Analyse sales data with SQL and Python, build Tableau dashboards and present weekly reports to the business teams.","SQL, Python, Tableau",Power BI,1,4,mid,full_time,Analytics
+Data Analyst Intern,E2E Test Company,"Bengaluru, India","Internship in our analytics team. You clean data with Python, write SQL queries and prepare reports in Excel.","SQL, Python",Excel,0,1,intern,internship,Analytics
+Business Analyst,E2E Test Company,"Hyderabad, India","Collect requirements, analyse data with SQL and Excel and maintain dashboards in Power BI.","SQL, Excel, Power BI",Tableau,2,5,mid,full_time,Analytics
+Data Engineer,E2E Test Company,"Chennai, India","Build data pipelines with Python, SQL and Airflow on AWS, and model data for our analysts.","Python, SQL, Airflow, AWS",Spark,2,5,mid,full_time,Data Engineering
+Junior Backend Developer,E2E Test Company,"Pune, India","Develop REST APIs with Python, Django and PostgreSQL, write tests and review code.","Python, Django, PostgreSQL",Docker,0,2,junior,full_time,Software Development

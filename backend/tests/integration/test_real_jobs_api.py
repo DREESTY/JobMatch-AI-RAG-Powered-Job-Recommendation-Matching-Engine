@@ -8,8 +8,8 @@ from app.api.routes import admin as admin_route
 from app.jobs.ingestion import synchronise
 from app.jobs.providers import all_providers
 from app.jobs.scheduler import run_selected
-from app.models import ProviderState, User, utcnow
-from app.services import catalogue_service, job_service
+from app.models import CandidateProfile, ProviderState, User, utcnow
+from app.services import catalogue_service
 from tests.conftest import upload_resume
 from tests.provider_payloads import (
     LONG_TEXT,
@@ -43,8 +43,7 @@ def respond(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def catalogue(session_factory, settings, db, retriever):
-    """Five real jobs from three providers, next to the demo jobs."""
-    job_service.seed_demo_jobs(db, retriever)
+    """Five jobs from three providers: two in India, one for the US, two in Europe."""
     for key in ("himalayas", "arbeitnow", "remotive"):
         provider = all_providers(settings)[key]
         run = synchronise(session_factory, settings, provider, "manual", None, offline(respond))
@@ -74,7 +73,6 @@ def find(client, query, **filters):
 def test_visitors_can_browse_without_an_account(anonymous, catalogue):
     page = anonymous.get("/api/jobs").json()
     assert page["total"] == 5
-    assert not any(job["is_demo"] for job in page["items"])
     job = anonymous.get(f"/api/jobs/{page['items'][0]['id']}").json()
     assert job["original_application_url"].startswith("https://")
     assert job["sources"][0]["source_name"] == job["source_name"]
@@ -94,9 +92,8 @@ def test_filters(anonymous, catalogue):
     assert listed(anonymous, employment_type="internship") == ["Data Analyst Intern"]
     assert len(listed(anonymous, posted_within_days=365)) == 5
     assert anonymous.get("/api/jobs", params={"posted_within_days": 0}).status_code == 422
-    dates = [
-        job["source_published_at"] for job in anonymous.get("/api/jobs").json()["items"]
-    ]  # newest first
+    items = anonymous.get("/api/jobs", params={"sort": "newest"}).json()["items"]
+    dates = [job["source_published_at"] for job in items]
     assert dates == sorted(dates, reverse=True)
 
 
@@ -112,12 +109,19 @@ def test_place_aware_search(anonymous, catalogue):
     assert {hit["job"]["source_name"] for hit in europe["items"]} == {"Arbeitnow"}
 
 
-def test_from_listing_to_recommendation_analysis_and_application(client, catalogue):
+def set_profile(db, **values):
+    profile = db.scalars(select(CandidateProfile)).one()
+    for name, value in values.items():
+        setattr(profile, name, value)
+    db.commit()
+
+
+def test_from_listing_to_recommendation_analysis_and_application(client, catalogue, db):
     upload_resume(client)
+    set_profile(db, experience_level="entry", years_experience=1)
     result = client.post("/api/recommendations/generate").json()
-    assert result["jobs_considered"] == 5
+    assert result["jobs_considered"] == 2  # the others are abroad
     items = client.get("/api/recommendations").json()["items"]
-    assert not any(item["job"]["is_demo"] for item in items)
     assert len({item["job"]["id"] for item in items}) == len(items)
     best = items[0]["job"]
     assert best["title"] == "Data Analyst Intern"
@@ -134,27 +138,11 @@ def test_from_listing_to_recommendation_analysis_and_application(client, catalog
         )
 
 
-def test_demo_recommendations_are_a_separate_set(client, catalogue):
-    upload_resume(client)
-    client.post("/api/recommendations/generate")
-    client.post("/api/recommendations/generate", params={"demo": True})
-    real = client.get("/api/recommendations").json()
-    demo = client.get("/api/recommendations", params={"demo": True}).json()
-    assert (real["total"], real["is_stale"], demo["is_stale"]) == (5, False, False)
-    assert demo["total"] > 5
-    assert all(item["job"]["is_demo"] for item in demo["items"])
-    dashboard = client.get("/api/analysis/dashboard").json()
-    assert dashboard["recommended_jobs"] == 5
-    assert dashboard["catalogue"]["active_jobs"] == 5
-    assert dashboard["catalogue"]["demo_jobs"] >= 100
-    gaps = client.get("/api/analysis/skill-gaps", params={"demo": True}).json()
-    assert gaps["jobs_analysed"] == demo["total"]
-
-
 def test_closed_jobs_leave_recommendations_but_explain_themselves(
     client, catalogue, session_factory, settings, db
 ):
     upload_resume(client)
+    set_profile(db, preferred_locations=["United States"])
     client.post("/api/recommendations/generate")
     job = client.get("/api/jobs", params={"source": "Remotive"}).json()["items"][0]
 
@@ -191,11 +179,14 @@ def test_only_changed_jobs_are_embedded_again(
 def test_public_catalogue_information(anonymous, catalogue):
     statistics = anonymous.get("/api/jobs/statistics").json()
     assert statistics["active_jobs"] == statistics["new_last_24_hours"] == 5
-    assert statistics["demo_jobs"] >= 100
+    assert statistics["in_india_jobs"] + statistics["remote_india_jobs"] == 2
+    assert (statistics["direct_employer_jobs"], statistics["aggregator_jobs"]) == (0, 5)
+    assert statistics["last_success_at"] is not None
     assert {s["name"]: s["count"] for s in statistics["by_source"]} == {
         "Arbeitnow": 2, "Himalayas": 2, "Remotive": 1,
     }  # fmt: skip
-    status = {s["key"]: s["status"] for s in anonymous.get("/api/jobs/sources").json()}
+    sources = anonymous.get("/api/jobs/sources").json()
+    status = {s["key"]: s["status"] for s in sources if s["source_type"] == "JOB_AGGREGATOR"}
     assert status == {
         "himalayas": "operational", "arbeitnow": "operational", "remotive": "operational",
         "jobicy": "not_synchronised", "adzuna": "awaiting_configuration",
@@ -205,13 +196,13 @@ def test_public_catalogue_information(anonymous, catalogue):
     assert (overall["active_jobs"], overall["running"]) == (5, False)
 
 
-def test_without_real_jobs_demo_jobs_are_not_a_silent_substitute(client, db, retriever):
-    job_service.seed_demo_jobs(db, retriever)
+def test_an_empty_catalogue_stays_empty(client):
+    """Nothing is ever shown in place of missing vacancies."""
     assert client.get("/api/jobs").json()["total"] == 0
     assert find(client, "python developer")["total"] == 0
-    assert find(client, "python developer", demo=True)["total"] > 0
     upload_resume(client)
     assert client.post("/api/recommendations/generate").json()["generated"] == 0
+    assert client.get("/api/analysis/dashboard").json()["catalogue"]["active_jobs"] == 0
 
 
 class TestAdministration:

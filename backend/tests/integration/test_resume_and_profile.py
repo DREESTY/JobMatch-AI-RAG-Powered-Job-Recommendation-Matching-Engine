@@ -9,7 +9,7 @@ from tests.conftest import upload_resume
 def editable(profile: dict) -> dict:
     drop = {
         "name", "email", "skills_by_category", "resume_filename", "resume_uploaded_at",
-        "updated_at", "is_matchable",
+        "updated_at", "is_matchable", "experience_summary", "extraction_confidence",
     }  # fmt: skip
     return {key: value for key, value in profile.items() if key not in drop}
 

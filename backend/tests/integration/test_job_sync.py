@@ -10,7 +10,7 @@ from app.jobs import ingestion
 from app.jobs.ingestion import provider_state, synchronise
 from app.jobs.providers import all_providers
 from app.jobs.scheduler import is_due, next_due, run_due
-from app.models import Job, JobSource, ProviderState, SyncRun, utcnow
+from app.models import Job, JobSource, ProviderState, SyncRun, User, utcnow
 from tests.provider_payloads import (
     LONG_TEXT,
     arbeitnow_job,
@@ -96,7 +96,7 @@ class TestIngestion:
         assert job.original_application_url == web.arbeitnow[0]["url"]
         assert job.source_published_at.isoformat() == "2026-12-26T12:40:13+00:00"
         assert job.last_verified_at is not None
-        assert (job.is_active, job.is_demo, job.owner_id) == (True, False, None)
+        assert (job.is_active, job.source_type, job.owner_id) == (True, "JOB_AGGREGATOR", None)
 
     def test_unchanged_listing_only_refreshes_the_dates(self, sync, web, db):
         web.arbeitnow = [arbeitnow_job()]
@@ -190,13 +190,15 @@ class TestDeduplication:
         run = sync("arbeitnow")
         assert (run.created, run.duplicates) == (2, 0)
 
-    def test_demo_and_private_jobs_are_never_merged(self, sync, web, db):
-        for values in ({"is_demo": True}, {"is_demo": False}):
-            db.add(
-                Job(title="Python Developer", company="Prior Labs", location="Berlin",
-                    description=LONG_TEXT, category="Software Engineering", source_name="x",
-                    content_hash="x", dedupe_key="x", **values)
-            )  # fmt: skip
+    def test_private_jobs_are_never_merged(self, sync, web, db):
+        user = User(email="a@b.c", name="A", password_hash="x")
+        db.add(user)
+        db.flush()
+        db.add(
+            Job(title="Python Developer", company="Prior Labs", location="Berlin",
+                description=LONG_TEXT, category="Software Engineering", source_name="x",
+                content_hash="x", dedupe_key="x", owner_id=user.id)
+        )  # fmt: skip
         db.commit()
         web.arbeitnow = [arbeitnow_job()]
         assert sync("arbeitnow").created == 1

@@ -63,17 +63,22 @@ def test_upgrade_keeps_existing_data(real_environment):
             f"'none', '', 'full_time', 'Arbeitnow', 'https://example.com/1', 0, 'h2', '{now}')",
             "INSERT INTO recommendations (user_id, job_id, score, match, fingerprint, created_at) "
             f"VALUES (1, 1, 80, '{{}}', 'f', '{now}'), (1, 2, 70, '{{}}', 'f', '{now}')",
+            "INSERT INTO match_explanations (user_id, job_id, cache_key, explanation, created_at) "
+            f"VALUES (1, 1, 'k', '{{}}', '{now}'), (1, 2, 'k', '{{}}', '{now}')",
         ):
             connection.execute(text(statement))
 
     command.upgrade(alembic_config, "head")
     with get_engine().connect() as connection:
         rows = connection.execute(text("SELECT * FROM jobs ORDER BY id")).mappings().all()
-        kept = connection.scalar(text("SELECT count(*) FROM recommendations"))
+        kept = connection.execute(text("SELECT job_id, rank_score FROM recommendations")).all()
+        explained = connection.scalars(text("SELECT job_id FROM match_explanations")).all()
         assert connection.scalar(text("SELECT is_admin FROM users")) == 0
-    demo, imported = rows
-    assert kept == 2  # rebuilding a table must not cascade
-    assert (demo["is_demo"], demo["country"], demo["remote_status"]) == (1, "India", None)
+    # Only the synthetic job and what belongs to it are gone. In particular, rebuilding a
+    # table must not cascade to the rest.
+    [imported] = rows
+    assert "is_demo" not in imported
+    assert (kept, explained) == ([(2, 70)], [2])
     assert (imported["location"], imported["remote_status"]) == (None, "remote")
     assert imported["original_application_url"] == "https://example.com/1"
     assert imported["first_seen_at"] == imported["last_seen_at"]
@@ -83,11 +88,8 @@ def test_upgrade_keeps_existing_data(real_environment):
     command.downgrade(alembic_config, "0001")
     with get_engine().connect() as connection:
         rows = connection.execute(text("SELECT * FROM jobs ORDER BY id")).mappings().all()
-        assert connection.scalar(text("SELECT count(*) FROM recommendations")) == 2
-    assert [(row["location"], row["is_remote"]) for row in rows] == [
-        ("Pune, India", 0),
-        ("Not specified", 1),
-    ]
+        assert connection.scalar(text("SELECT count(*) FROM recommendations")) == 1
+    assert [(row["location"], row["is_remote"]) for row in rows] == [("Not specified", 1)]
 
 
 def test_worker_gives_up_after_repeated_failures(tmp_path, monkeypatch):
@@ -122,13 +124,17 @@ def test_command_line(real_environment, capsys, monkeypatch):
     assert cli.main(["sync", "--due"]) == 1  # a cron job reports the problem
 
 
-def test_application_starts_seeds_and_serves(real_environment):
+def test_application_starts_without_invented_jobs(real_environment):
     from app.main import create_app
 
     with TestClient(create_app()) as client:
         health = client.get("/api/health").json()
         assert health["status"] == "ok"
-        assert health["indexed_jobs"] >= 100
+        assert health["indexed_jobs"] == 0
+        assert client.get("/api/jobs").json()["total"] == 0
+        companies = client.get("/api/jobs/companies").json()
+        assert len(companies) >= 100
+        assert not any(company["status"] == "active" for company in companies)  # not checked yet
         paths = client.get("/api/openapi.json").json()["paths"]
         assert "/api/recommendations/{job_id}" in paths
         assert client.get("/api/docs").status_code == 200
