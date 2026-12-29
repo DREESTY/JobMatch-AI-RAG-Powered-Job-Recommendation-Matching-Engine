@@ -10,6 +10,7 @@ import { passwordProblem } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 import { AuthLayout, FormError, PASSWORD_HINT } from "./auth-layout";
+import { ConnectGoogle, googleProblem, GoogleOption } from "./google-sign-in";
 import { Button } from "./ui/button";
 import { Field, Input } from "./ui/field";
 
@@ -21,7 +22,9 @@ export function safeNextPath(next: string | null): string | null {
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const isRegister = mode === "register";
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNextPath(params.get("next"));
+  const google = params.get("google");
   const queryClient = useQueryClient();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -50,9 +53,17 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     }
   }
 
+  if (google === "connect") return <ConnectGoogle />;
+  const problem = googleProblem(google);
   return (
     <AuthLayout title={isRegister ? "Create your account" : "Welcome back"} description={isRegister ? "Next, you upload your resume." : "Log in to see your matches."}>
-      <form onSubmit={submit} noValidate className="mt-8 space-y-5">
+      {problem && (
+        <div className="mt-6">
+          <FormError>{problem}</FormError>
+        </div>
+      )}
+      <GoogleOption next={next} />
+      <form onSubmit={submit} noValidate className="mt-6 space-y-5">
         {isRegister && (
           <Field label="Name" error={errors.name}>
             {(field) => <Input {...field} name="name" autoComplete="name" />}

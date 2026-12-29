@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 const facets = { categories: ["Analytics"], locations: [], countries: ["India"], cities: ["Pune"], states: ["Maharashtra"], sources: ["Himalayas"] };
 const found = (items: unknown[], total = items.length) => ({ body: { items, total, page: 1, page_size: 12 } });
 const guest = () => ({ status: 401, body: { detail: "Log in", code: "unauthorized" } });
-const user = { id: 1, name: "A", email: "a@example.com", is_admin: false, email_verified: true, created_at: "2026-01-01T00:00:00Z" };
+const user = { id: 1, name: "A", email: "a@example.com", is_admin: false, email_verified: true, has_password: true, google_connected: false, created_at: "2026-01-01T00:00:00Z" };
 const base = {
   "GET /api/auth/me": () => ({ body: user }),
   "GET /api/jobs/facets": () => ({ body: facets }),

@@ -1,10 +1,12 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Briefcase, Building2, Clock, type LucideIcon, MapPin } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { PASSWORD_HINT } from "@/components/auth-layout";
+import { GoogleLink } from "@/components/google-sign-in";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState, Skeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +28,12 @@ const WEIGHT_LABELS: Record<keyof RankingWeights, string> = {
   level: "Seniority level",
 };
 
-const PRIORITY_LABELS = { india_location: "India location", experience_level: "Level and type", employer_source: "Employer source", freshness: "Freshness" };
+const PRIORITIES: { key: keyof UserSettings["ranking_priorities"]; label: string; description: string; icon: LucideIcon }[] = [
+  { key: "india_location", label: "India location", description: "Jobs in India, ideally at a place you prefer. Remote jobs open to India get part of it.", icon: MapPin },
+  { key: "experience_level", label: "Level and type", description: "Jobs at your level of experience and of the kind you look for.", icon: Briefcase },
+  { key: "employer_source", label: "Employer source", description: "Jobs published by the employer itself.", icon: Building2 },
+  { key: "freshness", label: "Freshness", description: "Jobs that were published recently.", icon: Clock },
+];
 
 const LLM_STATUS = {
   ready: { label: "AI available", tone: "success" },
@@ -50,8 +57,8 @@ export default function SettingsPage() {
         <div className="max-w-3xl space-y-5">
           <MatchingSettings key={JSON.stringify(settings.data)} settings={settings.data} />
           <AccountForm key={`${me.data.name}|${me.data.email}`} user={me.data} />
-          <PasswordForm />
-          <DeleteAccount />
+          {me.data.has_password ? <PasswordForm googleConnected={me.data.google_connected} /> : <GoogleOnly />}
+          <DeleteAccount hasPassword={me.data.has_password} />
         </div>
       )}
     </>
@@ -110,15 +117,27 @@ function MatchingSettings({ settings }: { settings: UserSettings }) {
         </div>
       </Card>
       <Card>
-        <CardHeader title="Order of recommendations" description="Points added to the score to decide the order. They are listed separately for each job, and the operator of this server sets them." />
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {Object.entries(PRIORITY_LABELS).map(([key, label]) => (
-            <div key={key}>
-              <dt className="text-[13px] text-muted-foreground">{label}</dt>
-              <dd className="font-bold tabular-nums">up to {settings.ranking_priorities[key as keyof typeof PRIORITY_LABELS]}</dd>
-            </div>
+        <CardHeader
+          title="Recommendation Ranking Priorities"
+          description="These additional ranking points influence the order in which jobs appear. They do not change your underlying skill-match score or represent your probability of getting hired."
+        />
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {PRIORITIES.map(({ key, label, description, icon: Icon }) => (
+            <li key={key} className="flex gap-3 rounded-xl border p-4">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+                <Icon className="size-[18px]" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold">
+                  {label}
+                  <span className="font-bold text-primary tabular-nums">{settings.ranking_priorities[key] > 0 ? `up to +${settings.ranking_priorities[key]}` : "not used"}</span>
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{description}</p>
+              </div>
+            </li>
           ))}
-        </dl>
+        </ul>
+        <p className="mt-4 text-[13px] text-muted-foreground">Each recommendation lists the points it received. The operator of this server sets the maximum values.</p>
       </Card>
       <Card>
         <CardHeader title="AI explanations" action={<Badge tone={LLM_STATUS[settings.llm_status].tone}>{LLM_STATUS[settings.llm_status].label}</Badge>} />
@@ -187,8 +206,8 @@ function AccountForm({ user }: { user: User }) {
         <Field label="Name">
           {(field) => <Input {...field} required maxLength={120} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />}
         </Field>
-        <Field label="Email" hint={user.email_verified ? "Confirmed." : "Not confirmed yet."}>
-          {(field) => <Input {...field} required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />}
+        <Field label="Email" hint={!user.has_password ? "Confirmed by Google. It cannot be changed here." : user.email_verified ? "Confirmed." : "Not confirmed yet."}>
+          {(field) => <Input {...field} required type="email" autoComplete="email" readOnly={!user.has_password} value={email} onChange={(event) => setEmail(event.target.value)} />}
         </Field>
         {emailChanged && (
           <Field label="Current password" hint="Needed to change your email.">
@@ -205,7 +224,15 @@ function AccountForm({ user }: { user: User }) {
   );
 }
 
-function PasswordForm() {
+function GoogleOnly() {
+  return (
+    <Card>
+      <CardHeader title="Sign-in" description="You sign in with Google, so there is no JobMatch AI password. Manage your Google password in your Google account." />
+    </Card>
+  );
+}
+
+function PasswordForm({ googleConnected }: { googleConnected: boolean }) {
   const change = useMutation({
     mutationFn: ({ json }: { json: object; form: HTMLFormElement }) => api("/account/password", { method: "POST", json }),
     onSuccess: (_, { form }) => {
@@ -221,7 +248,7 @@ function PasswordForm() {
   };
   return (
     <Card>
-      <CardHeader title="Password" />
+      <CardHeader title="Password" description={googleConnected ? "Your Google account is connected, so you can log in with Google or with this password." : undefined} />
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
         <Field label="Current password" error={wrong ? errorMessage(change.error) : undefined}>
           {(field) => <Input {...field} required name="current_password" type="password" autoComplete="current-password" />}
@@ -239,7 +266,7 @@ function PasswordForm() {
   );
 }
 
-function DeleteAccount() {
+function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
   const [open, setOpen] = useState(false);
   const remove = useMutation({
     mutationFn: (password: string) => api("/account/delete", { method: "POST", json: { password } }),
@@ -255,13 +282,22 @@ function DeleteAccount() {
           className="flex flex-wrap items-start gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            remove.mutate(String(new FormData(event.currentTarget).get("password")));
+            remove.mutate(String(new FormData(event.currentTarget).get("password") ?? ""));
           }}
         >
-          <Field label="Confirm with your password" className="w-full max-w-xs" error={remove.error ? errorMessage(remove.error) : undefined}>
-            {(field) => <Input {...field} required autoFocus name="password" type="password" autoComplete="current-password" />}
-          </Field>
-          <div className="flex gap-2 sm:mt-[26px]">
+          {hasPassword ? (
+            <Field label="Confirm with your password" className="w-full max-w-xs" error={remove.error ? errorMessage(remove.error) : undefined}>
+              {(field) => <Input {...field} required autoFocus name="password" type="password" autoComplete="current-password" />}
+            </Field>
+          ) : (
+            remove.error && (
+              <div role="alert" className="w-full max-w-xs space-y-3 text-sm font-medium text-danger">
+                <p>{errorMessage(remove.error)}</p>
+                {remove.error instanceof ApiError && remove.error.code === "sign_in_again" && <GoogleLink next="/settings" />}
+              </div>
+            )
+          )}
+          <div className={hasPassword ? "flex gap-2 sm:mt-[26px]" : "flex gap-2"}>
             <Button type="submit" variant="danger" loading={remove.isPending}>
               Delete permanently
             </Button>

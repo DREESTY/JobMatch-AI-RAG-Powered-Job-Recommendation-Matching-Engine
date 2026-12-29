@@ -23,6 +23,9 @@ export interface User {
   email: string;
   is_admin: boolean;
   email_verified: boolean;
+  /** False for accounts that only sign in with Google. */
+  has_password: boolean;
+  google_connected: boolean;
   created_at: string;
 }
 
@@ -452,6 +455,12 @@ export interface UserSettings {
   llm_model: string | null;
   /** Name of the environment variable that is missing, never a value. */
   llm_setting: string | null;
+}
+
+export interface SignInOptions {
+  google: boolean;
+  /** Not set up, on a development server. */
+  google_setup_hint: boolean;
 }
 
 export interface MessageResponse {

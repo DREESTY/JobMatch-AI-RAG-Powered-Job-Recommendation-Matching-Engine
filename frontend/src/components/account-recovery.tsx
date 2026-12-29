@@ -48,7 +48,7 @@ export function ForgotPassword() {
     return (
       <AuthLayout title="Check your email">
         <p role="status" className="mt-3 leading-relaxed text-muted-foreground">
-          {request.data.detail} It works once and expires after 30 minutes. Look in your spam folder too.
+          {request.data.detail} Links work once and expire after 30 minutes. Look in your spam folder too.
         </p>
         {request.data.local_outbox && <LocalOutboxNote />}
         <div className="mt-8 flex flex-wrap gap-2">
@@ -73,6 +73,9 @@ export function ForgotPassword() {
           Send link
         </Button>
       </form>
+      <p className="mt-5 text-[13px] leading-relaxed text-muted-foreground">
+        If you use “Continue with Google”, there is no JobMatch AI password to reset. JobMatch AI cannot change your Google password either.
+      </p>
       <p className="mt-8 text-sm">
         <Link className="font-semibold text-primary hover:underline" href="/login">
           Back to login
