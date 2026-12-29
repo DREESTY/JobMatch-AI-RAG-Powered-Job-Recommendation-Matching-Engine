@@ -8,15 +8,24 @@ from datetime import datetime, timedelta
 import httpx
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
-from app.jobs import freshness
+from app.jobs import directory, freshness
 from app.jobs.deduplication import canonical_url, dedupe_key, find_same_vacancy
 from app.jobs.normalization import job_fields, payload_hash
+from app.jobs.providers.ats import AtsProvider
 from app.jobs.providers.base import JobProvider, Page, ProviderClient, ProviderError
 from app.jobs.schemas import ProviderJob, ProviderQuery, Trigger
-from app.models import Job, JobSource, ProviderState, SyncRun, utcnow
+from app.models import (
+    CompanyBoard,
+    Job,
+    JobSource,
+    ProviderState,
+    SyncRun,
+    is_employer_source,
+    utcnow,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +105,8 @@ def synchronise(
         if budget is not None and requests_today(db, key, started) >= budget:
             logger.info("%s: the daily request budget is used up", key)
             return None
+        if isinstance(provider, AtsProvider) and not directory.prepare(db, provider):
+            return None  # no employer in the directory uses this system
         if not _acquire(db, key, started):
             return None
         # A killed run cannot have finished its log entry.
@@ -146,6 +157,7 @@ def _run(
     with client:
         pages = provider.fetch(client) if query is None else provider.search(client, query)
         seen: set[str] = set()
+        boards = failed_boards = 0
         try:
             for page in _within_budget(db, provider, client, pages):
                 run.invalid += page.invalid
@@ -157,9 +169,18 @@ def _run(
                     _store(db, provider, listing, run)
                     if number % _COMMIT_EVERY == 0:
                         db.commit()
+                _confirm(db, provider, page.still_open, run)
+                if page.board is not None:
+                    boards += 1
+                    failed_boards += page.board_error is not None
+                    _finish_board(db, provider, page, run)
                 run.requests = client.requests
                 db.commit()
             run.status = "success"
+            if failed_boards:
+                run.status = "failed" if failed_boards == boards else "partial"
+                run.error_kind = "boards"
+                run.error = f"{failed_boards} of {boards} company boards could not be read."
         except ProviderError as exc:
             db.rollback()
             run.status = "partial" if run.fetched else "failed"
@@ -182,6 +203,53 @@ def _run(
             freshness.purge(db, now, settings.job_retention_days)
         run.requests = client.requests
         db.commit()
+
+
+def _confirm(db: Session, provider: JobProvider, external_ids: list[str], run: SyncRun) -> None:
+    """Listings that are still published and whose text is already stored."""
+    now = utcnow()
+    for start in range(0, len(external_ids), 200):
+        sources = db.scalars(
+            select(JobSource)
+            .where(
+                JobSource.provider == provider.info.key,
+                JobSource.external_id.in_(external_ids[start : start + 200]),
+            )
+            .options(selectinload(JobSource.job))
+        )
+        for source in sources:
+            source.last_seen_at = source.last_verified_at = source.last_checked_at = now
+            source.job.last_seen_at = source.job.last_verified_at = now
+            run.fetched += 1
+            run.unchanged += 1
+
+
+def _finish_board(db: Session, provider: JobProvider, page: Page, run: SyncRun) -> None:
+    """Record the result of one employer board and close the vacancies it no longer has."""
+    assert page.board is not None
+    db.flush()
+    if page.board_complete and page.invalid == 0:
+        run.deactivated += freshness.close_missing(
+            db, provider, run.started_at, len(page.jobs), page.board
+        )
+    board = db.scalar(
+        select(CompanyBoard).where(
+            CompanyBoard.ats == provider.info.key, CompanyBoard.identifier == page.board
+        )
+    )
+    if board is None:
+        return
+    now = utcnow()
+    board.last_checked_at = now
+    if page.board_error is not None:
+        board.status = "not_found" if page.board_error.kind == "not_found" else "failing"
+        board.error = str(page.board_error)
+        return
+    board.status, board.error, board.verified_at = "active", None, now
+    board.published_jobs = page.published
+    board.relevant_jobs = len(page.jobs) + len(
+        set(page.still_open) - {listing.external_id for listing in page.jobs}
+    )
 
 
 def _within_budget(
@@ -239,9 +307,11 @@ def _store(db: Session, provider: JobProvider, listing: ProviderJob, run: SyncRu
     changed = source.payload_hash != digest
     if changed:
         _copy_listing(source, listing, digest)
-    if not job.is_active:
+    if not job.is_active and not (
+        freshness.closed_by_employer(job) and not is_employer_source(listing.source_type)
+    ):
         job.is_active, job.inactive_reason, job.inactive_since = True, None, None
-        is_primary = True
+        is_primary = is_primary or freshness.best_listing(job) is source
     if is_primary and (changed or not was_active):
         _apply(job, job_fields(listing, provider.info.name))
     if changed or not was_active:
@@ -274,16 +344,23 @@ def _add(
     )
     _copy_listing(source, listing, digest)
     if job is None:
-        job = Job(first_seen_at=now, is_active=True, is_demo=False)
+        job = Job(first_seen_at=now, is_active=True)
         _apply(job, fields)
         db.add(job)
         run.created += 1
     else:
         run.duplicates += 1
-        # A closed job that reappears, or a full text instead of an excerpt, wins.
-        if not job.is_active or (job.description_is_excerpt and not listing.description_is_excerpt):
-            _apply(job, fields)
-        job.is_active, job.inactive_reason, job.inactive_since = True, None, None
+        from_employer = is_employer_source(listing.source_type)
+        if from_employer or not job.is_direct:
+            # A closed job that reappears, a full text instead of an excerpt, and the
+            # employer's own listing instead of a copy of it win.
+            if (
+                not job.is_active
+                or (from_employer and not job.is_direct)
+                or (job.description_is_excerpt and not listing.description_is_excerpt)
+            ):
+                _apply(job, fields)
+            job.is_active, job.inactive_reason, job.inactive_since = True, None, None
     job.last_seen_at = job.last_verified_at = now
     job.sources.append(source)
     db.flush()
@@ -291,6 +368,9 @@ def _add(
 
 def _copy_listing(source: JobSource, listing: ProviderJob, digest: str) -> None:
     source.source_url = listing.source_url
+    source.source_type = listing.source_type
+    source.board = listing.board
+    source.careers_url = listing.careers_url
     source.application_url = listing.application_url
     source.canonical_url = canonical_url(listing.application_url)
     source.published_at = listing.published_at

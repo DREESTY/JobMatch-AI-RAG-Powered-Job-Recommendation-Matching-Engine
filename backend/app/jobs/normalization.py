@@ -7,6 +7,7 @@ the title, "3+ years of experience") and otherwise stay unknown.
 import re
 from typing import Any
 
+from app.jobs.eligibility import assess
 from app.jobs.preprocessing import (
     classify_category,
     content_hash,
@@ -15,12 +16,17 @@ from app.jobs.preprocessing import (
     split_skills,
 )
 from app.jobs.schemas import ProviderJob
-from app.utils.levels import detect_employment_type, detect_level, level_from_years
+from app.utils.levels import (
+    detect_employment_type,
+    detect_level,
+    is_graduate_program,
+    level_from_years,
+)
 from app.utils.places import normalise_location
 from app.utils.text import clean_text, stable_hash
 
 # Raise this when the rules below change, so that known listings are processed again.
-VERSION = 1
+VERSION = 2
 
 # Suffixes such as (m/w/d), and requisition numbers, are not part of the profession.
 _GENDER = re.compile(
@@ -73,15 +79,25 @@ def job_fields(listing: ProviderJob, source_name: str) -> dict[str, Any]:
         level = level_from_years(min_years)
 
     category = classify_category(title)
-    if category == "Other":
+    if category == "Other" and listing.category_hint:
         category = classify_category(listing.category_hint)
 
+    eligibility = assess(
+        listing.remote_status, list(location.countries), location.text, description
+    )
     return {
         "title": title,
         "company": company,
         "location": location.text,
         "country": ", ".join(location.countries) or None,
+        "cities": ", ".join(location.cities) or None,
+        "states": ", ".join(location.states) or None,
         "remote_status": listing.remote_status,
+        "remote_scope": eligibility.scope,
+        "india_eligible": eligibility.india,
+        "is_graduate_program": is_graduate_program(title),
+        "department": listing.department,
+        "rules_version": VERSION,
         "category": category,
         "description": description,
         "description_is_excerpt": listing.description_is_excerpt,
@@ -99,6 +115,9 @@ def job_fields(listing: ProviderJob, source_name: str) -> dict[str, Any]:
         "salary_period": listing.salary_period,
         "salary_text": listing.salary_text,
         "source_name": source_name,
+        "source_type": listing.source_type,
+        "ats_provider": listing.ats_provider,
+        "employer_careers_url": listing.careers_url,
         "external_job_id": listing.external_id,
         "source_url": listing.source_url,
         "original_application_url": listing.application_url,

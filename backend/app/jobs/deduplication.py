@@ -37,8 +37,12 @@ def canonical_url(url: str) -> str:
     host = (parts.hostname or "").removeprefix("www.")
     if parts.port and parts.port not in {80, 443}:
         host = f"{host}:{parts.port}"
+    path = parts.path.rstrip("/")
+    if host.endswith((".lever.co", ".ashbyhq.com", ".workable.com")):
+        # The application form is a page below the vacancy.
+        path = re.sub(r"/(apply|application)$", "", path)
     query = [(k, v) for k, v in parse_qsl(parts.query) if not _TRACKING.match(k)]
-    return urlunsplit(("https", host, parts.path.rstrip("/"), urlencode(sorted(query)), ""))
+    return urlunsplit(("https", host, path, urlencode(sorted(query)), ""))
 
 
 def dedupe_key(company: str, title: str) -> str:
@@ -99,7 +103,7 @@ def find_same_vacancy(
         return by_url
     candidates: Iterable[Job] = db.scalars(
         select(Job)
-        .where(Job.dedupe_key == key, Job.owner_id.is_(None), Job.is_demo.is_(False))
+        .where(Job.dedupe_key == key, Job.owner_id.is_(None))
         .order_by(Job.is_active.desc(), Job.id)
         .limit(20)
     )

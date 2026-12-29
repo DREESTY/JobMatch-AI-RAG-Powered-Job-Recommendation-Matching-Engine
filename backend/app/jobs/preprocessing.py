@@ -13,6 +13,7 @@ from app.utils.levels import (
     detect_level,
     detect_remote_status,
     education_levels_in,
+    is_graduate_program,
     level_from_years,
 )
 from app.utils.places import normalise_location
@@ -95,9 +96,7 @@ def extract_years(text: str) -> tuple[float | None, float | None]:
     return None, None
 
 
-def build_job(
-    data: JobCreate, *, source: str, owner_id: int | None = None, is_demo: bool = False
-) -> Job:
+def build_job(data: JobCreate, *, source: str, owner_id: int | None = None) -> Job:
     description = clean_text(data.description)
     required = normalize_skills(data.required_skills)
     preferred = normalize_skills(data.preferred_skills)
@@ -147,7 +146,9 @@ def build_job(
         source_name=source,
         source_url=data.source_url,
         original_application_url=data.source_url,
-        is_demo=is_demo,
+        is_graduate_program=is_graduate_program(data.title),
+        link_failures=0,
+        rules_version=0,
     )
     job.content_hash = content_hash(
         job.title, job.company, job.location, description, required, preferred, job.category

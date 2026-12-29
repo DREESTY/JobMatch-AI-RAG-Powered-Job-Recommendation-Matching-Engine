@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.jobs.providers.base import JobProvider, ProviderClient, ProviderError
-from app.models import Job, JobSource
+from app.models import Job, JobSource, is_employer_source
 
 logger = logging.getLogger(__name__)
 
@@ -28,11 +28,19 @@ _MAX_PLAUSIBLE_LOSS = 0.8
 _LOSS_CHECK_FROM = 20
 
 
-def close_missing(db: Session, provider: JobProvider, run_started: datetime, seen: int) -> int:
-    """Close listings absent from a complete feed. Call only after a full success."""
-    if not provider.info.complete_feed or seen == 0:
+def close_missing(
+    db: Session, provider: JobProvider, run_started: datetime, seen: int, board: str | None = None
+) -> int:
+    """Close listings absent from a complete feed, or from a complete board of an employer.
+
+    Call only after everything was read. An employer may have closed its last vacancy, so
+    an empty board counts, while an empty feed of an aggregator does not.
+    """
+    if board is None and (not provider.info.complete_feed or seen == 0):
         return 0
-    condition = (JobSource.provider == provider.info.key, JobSource.is_active.is_(True))
+    condition = [JobSource.provider == provider.info.key, JobSource.is_active.is_(True)]
+    if board is not None:
+        condition.append(JobSource.board == board)
     open_count = db.scalar(select(func.count()).select_from(JobSource).where(*condition)) or 0
     missing = list(
         db.scalars(select(JobSource).where(*condition, JobSource.last_seen_at < run_started))
@@ -110,7 +118,8 @@ def purge(db: Session, now: datetime, retention_days: int) -> int:
             Job.is_active.is_(False),
             Job.inactive_since < now - timedelta(days=retention_days),
             Job.owner_id.is_(None),
-            Job.is_demo.is_(False),
+            # Jobs from a CSV import have no source that could close them.
+            Job.source_type.is_not(None),
         )
     )
     return int(result.rowcount)  # type: ignore[attr-defined]
@@ -140,8 +149,8 @@ def _deactivate(db: Session, sources: list[JobSource], reason: str, now: datetim
         .execution_options(populate_existing=True)
     )
     for job in jobs:
-        remaining = next((s for s in job.sources if s.is_active), None)
-        if remaining is not None:
+        remaining = best_listing(job)
+        if remaining is not None and not closed_by_employer(job):
             use_as_primary(job, remaining)
         elif job.is_active:
             job.is_active = False
@@ -152,9 +161,24 @@ def _deactivate(db: Session, sources: list[JobSource], reason: str, now: datetim
     return hidden
 
 
+def best_listing(job: Job) -> JobSource | None:
+    """The open listing to show: the employer's own one before any aggregator."""
+    usable = [source for source in job.sources if source.is_active]
+    return min(usable, key=lambda s: (not is_employer_source(s.source_type), s.id), default=None)
+
+
+def closed_by_employer(job: Job) -> bool:
+    """The employer took the vacancy down. Copies elsewhere are out of date."""
+    own = [source for source in job.sources if is_employer_source(source.source_type)]
+    return any(s.inactive_reason == "closed" for s in own) and not any(s.is_active for s in own)
+
+
 def use_as_primary(job: Job, source: JobSource) -> None:
     """Point a job to one of its listings, for example after the first one closed."""
     job.source_name = source.source_name
+    job.source_type = source.source_type
+    job.ats_provider = source.provider if source.board else None
+    job.employer_careers_url = source.careers_url or job.employer_careers_url
     job.external_job_id = source.external_id
     job.source_url = source.source_url
     job.original_application_url = source.application_url
