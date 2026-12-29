@@ -13,7 +13,7 @@ from app.jobs.providers.base import JobProvider
 from app.jobs.scheduler import is_due, is_running, next_due
 from app.jobs.schemas import ProviderQuery
 from app.models import Job, ProviderState, utcnow
-from app.repositories import catalogue
+from app.repositories import catalogue, jobs
 from app.schemas.catalogue import (
     CatalogueStatistics,
     JobSourceInfo,
@@ -68,6 +68,7 @@ def _source_info(
         name=info.name,
         homepage=info.homepage,
         coverage=info.coverage,
+        source_type=info.source_type,
         status=_status(provider, state),
         supports_live_search=info.supports_search,
         active_jobs=active_jobs,
@@ -91,12 +92,26 @@ def statistics(db: Session, settings: Settings) -> CatalogueStatistics:
     now = utcnow()
     names = {key: provider.info.name for key, provider in all_providers(settings).items()}
     by_source = catalogue.count_by_provider(db, now)
+    states = catalogue.provider_states(db).values()
     return CatalogueStatistics(
         active_jobs=catalogue.count_open(db, now),
         new_last_24_hours=catalogue.count_new(db, now, 1),
         new_last_7_days=catalogue.count_new(db, now, 7),
         remote_jobs=catalogue.count_open(db, now, Job.remote_status == "remote"),
-        demo_jobs=catalogue.count_demo(db),
+        in_india_jobs=catalogue.count_open(db, now, jobs.IN_INDIA),
+        remote_india_jobs=catalogue.count_open(db, now, jobs.REMOTE_FOR_INDIA),
+        remote_unknown_jobs=catalogue.count_open(
+            db, now, Job.remote_status == "remote", Job.india_eligible.is_(None)
+        ),
+        direct_employer_jobs=catalogue.count_open(db, now, jobs.DIRECT),
+        aggregator_jobs=catalogue.count_open(db, now, Job.source_type == "JOB_AGGREGATOR"),
+        early_career_jobs=catalogue.count_open(db, now, jobs.EARLY),
+        employers=sum(
+            board.status == "active" and board.enabled for board in catalogue.list_boards(db)
+        ),
+        last_success_at=max((s.last_success_at for s in states if s.last_success_at), default=None),
+        by_city=_ordered(catalogue.count_by_city(db, now)),
+        by_employment_type=_ordered(catalogue.count_by_employment_type(db, now)),
         by_category=_ordered(catalogue.count_by_category(db, now)),
         by_country=_ordered(catalogue.count_by_country(db, now)),
         by_source=_ordered({names.get(key, key): n for key, n in by_source.items()}),

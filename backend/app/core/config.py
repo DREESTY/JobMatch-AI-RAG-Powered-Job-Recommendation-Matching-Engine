@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.schemas.ranking import RankingWeights
+from app.schemas.ranking import RankingPriorities, RankingWeights
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,11 @@ class Settings(BaseSettings):
     database_url: str = ""
     storage_dir: Path = Path("storage")
     max_upload_mb: int = Field(default=5, gt=0, le=50)
-    seed_demo_jobs: bool = True
+
+    # Account emails. Without a key, a development server writes them to storage/outbox.
+    app_base_url: str = "http://localhost:3000"
+    resend_api_key: SecretStr | None = None
+    email_from: str = ""
 
     embedding_provider: Literal["sentence-transformers", "hashing"] = "sentence-transformers"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -48,6 +52,7 @@ class Settings(BaseSettings):
     max_recommendations: int = Field(default=50, gt=0)
     min_recommendation_score: float = Field(default=50, ge=0, le=100)
     ranking_weights: RankingWeights = RankingWeights()
+    ranking_priorities: RankingPriorities = RankingPriorities()
 
     llm_provider: str = "google_genai"
     llm_model: str = "gemini-3.8-flash"
@@ -60,13 +65,15 @@ class Settings(BaseSettings):
     job_sync_countries: Annotated[list[str], NoDecode] = ["IN"]
     job_sync_queries: Annotated[list[str], NoDecode] = [
         "software engineer",
+        "software engineer intern",
+        "graduate engineer trainee",
+        "junior developer",
         "python developer",
         "frontend developer",
         "data analyst",
         "data scientist",
-        "machine learning engineer",
+        "machine learning",
         "devops engineer",
-        "product manager",
     ]
     job_sync_max_pages: int = Field(default=3, ge=1, le=20)
     job_request_timeout_seconds: float = Field(default=30, gt=0, le=120)
@@ -76,6 +83,8 @@ class Settings(BaseSettings):
     # Hidden jobs are deleted after this time.
     job_retention_days: int = Field(default=30, ge=1)
     job_live_search_enabled: bool = True
+    # Looks for application links that no longer work, a few per minute.
+    job_link_checks_enabled: bool = True
     # Lets an external scheduler start a synchronisation without a user account.
     job_sync_token: SecretStr | None = None
     adzuna_app_id: SecretStr | None = None
@@ -100,6 +109,13 @@ class Settings(BaseSettings):
             if not codes or any(not re.fullmatch(r"[A-Z]{2}", code) for code in codes):
                 raise ValueError("must list two-letter country codes, e.g. IN,GB")
         return codes
+
+    @field_validator("app_base_url")
+    @classmethod
+    def _web_address(cls, value: str) -> str:
+        if not re.fullmatch(r"https?://[^\s/?#@]+/?", value):
+            raise ValueError("must be the address of the website, e.g. https://jobs.example.com")
+        return value.rstrip("/")
 
     @field_validator("jooble_domain")
     @classmethod
@@ -156,6 +172,10 @@ class Settings(BaseSettings):
     @property
     def index_dir(self) -> Path:
         return self.storage_dir / "index"
+
+    @property
+    def email_configured(self) -> bool:
+        return self.resend_api_key is not None and bool(self.email_from)
 
     @property
     def llm_configured(self) -> bool:

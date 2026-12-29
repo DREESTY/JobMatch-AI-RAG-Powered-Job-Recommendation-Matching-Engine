@@ -1,8 +1,9 @@
 """Thin wrapper around a LangChain chat model with validated, structured output."""
 
 import logging
+from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Protocol, TypeVar
+from typing import Any, Literal, Protocol, TypeVar
 
 from langchain_core.prompt_values import PromptValue
 from pydantic import BaseModel, ValidationError
@@ -79,6 +80,32 @@ def _is_permanent(exc: Exception) -> bool:
         return status in {400, 401, 403, 404}
     message = str(exc)
     return any(m in message for m in ("API_KEY_INVALID", "PERMISSION_DENIED", "NOT_FOUND"))
+
+
+@dataclass(frozen=True)
+class LLMState:
+    status: Literal["ready", "missing_key", "unusable", "switched_off"]
+    provider: str | None = None
+    model: str | None = None
+    # Name of the variable to set, never its value.
+    missing_setting: str | None = None
+
+
+_PROVIDER_NAMES = {
+    "google_genai": "Google Gemini", "openai": "OpenAI", "anthropic": "Anthropic",
+}  # fmt: skip
+
+
+def llm_state(settings: Settings) -> LLMState:
+    """What the settings page says about the AI provider. Makes no request."""
+    if settings.llm_provider == "none":
+        return LLMState("switched_off")
+    name = _PROVIDER_NAMES.get(settings.llm_provider, settings.llm_provider)
+    if not settings.llm_configured:
+        return LLMState("missing_key", name, settings.llm_model, "GEMINI_API_KEY")
+    if build_llm_client(settings) is None:
+        return LLMState("unusable", name, settings.llm_model)
+    return LLMState("ready", name, settings.llm_model)
 
 
 @lru_cache

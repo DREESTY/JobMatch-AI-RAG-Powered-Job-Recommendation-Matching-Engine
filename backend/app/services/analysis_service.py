@@ -36,13 +36,11 @@ def skill_gaps(
     retriever: JobRetriever,
     settings: Settings,
     category: str = "",
-    *,
-    demo: bool = False,
 ) -> SkillGapResponse:
     """Compare the profile with the demands of the recommended jobs."""
     context = matching_service.require_context(db, user, retriever, settings)
     retriever.sync(db, wait=False)
-    jobs = [r.job for r in recommendation_repository.list_all(db, user.id, category, demo=demo)]
+    jobs = [r.job for r in recommendation_repository.list_all(db, user.id, category)]
 
     required_by: dict[str, list[Job]] = defaultdict(list)
     preferred_by: dict[str, list[Job]] = defaultdict(list)
@@ -189,14 +187,14 @@ def _profile_suggestions(context: CandidateContext, possessed: list[PossessedSki
             "improve semantic matching."
         )
     if not profile.preferred_locations:
-        suggestions.append("Set preferred locations so that they count towards your match scores.")
+        suggestions.append("Set preferred locations so that jobs there are listed first.")
     return suggestions
 
 
 def dashboard(
-    db: Session, user: User, retriever: JobRetriever, settings: Settings, *, demo: bool = False
+    db: Session, user: User, retriever: JobRetriever, settings: Settings
 ) -> DashboardResponse:
-    recommendations = recommendation_repository.list_all(db, user.id, demo=demo)
+    recommendations = recommendation_repository.list_all(db, user.id)
     matches = [MatchResult.model_validate(r.match) for r in recommendations]
     profile = users.get_profile(db, user.id)
     has_profile = profile is not None and is_matchable(profile)

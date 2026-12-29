@@ -11,9 +11,10 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.database.migrations import upgrade_database
 from app.database.session import new_session
+from app.jobs import directory
+from app.jobs.maintenance import refresh_derived_fields
 from app.rag.indexer import index_updates
 from app.rag.retriever import get_retriever
-from app.services.job_service import seed_demo_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +26,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     upgrade_database()
     retriever = get_retriever()  # loads the embedding model, so the first request is fast
     with new_session() as db:
-        if settings.seed_demo_jobs:
-            seed_demo_jobs(db, retriever)
+        directory.seed(db)
+        refresh_derived_fields(db)
+    if settings.environment == "production" and not settings.email_configured:
+        logger.error("RESEND_API_KEY and EMAIL_FROM are not set: account emails cannot be sent")
     logger.info("Ready with %s", retriever.embeddings.name)
     with index_updates(retriever, new_session):
         yield
@@ -50,7 +53,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Reset-Token"],
     )
     register_error_handlers(app)
     api = APIRouter(prefix="/api")

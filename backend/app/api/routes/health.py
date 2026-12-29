@@ -14,6 +14,7 @@ class HealthResponse(BaseModel):
     indexed_jobs: int
     indexed_passages: int
     llm_configured: bool
+    email_configured: bool
 
 
 @router.get("/health")
@@ -30,4 +31,5 @@ def health(
         indexed_jobs=len(retriever.vectors.job_hashes),
         indexed_passages=retriever.vectors.passage_count,
         llm_configured=settings.llm_configured,
+        email_configured=settings.email_configured,
     )

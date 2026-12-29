@@ -1,10 +1,13 @@
 """Manage the shared job catalogue.
 
-python -m app.cli seed                     load the synthetic demo jobs
 python -m app.cli ingest jobs.csv          import a CSV file for all users
 python -m app.cli sync                     synchronise all job providers now
 python -m app.cli sync --due               only those that are due (for a cron job)
 python -m app.cli sync --provider jobicy   only one provider
+python -m app.cli companies list           show the company directory
+python -m app.cli companies verify         check the boards of all employers
+python -m app.cli companies add --company NAME --ats greenhouse --identifier ID
+python -m app.cli outbox                   show the last email of a development server
 python -m app.cli admin EMAIL              make a registered user an administrator
 python -m app.cli reindex                  rebuild the vector index from scratch
 """
@@ -18,18 +21,20 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.database.migrations import upgrade_database
 from app.database.session import new_session
+from app.jobs import directory
 from app.jobs.csv_import import parse_csv
+from app.jobs.maintenance import refresh_derived_fields
 from app.jobs.providers import PROVIDER_CLASSES
+from app.jobs.providers.ats import ATS_PROVIDER_CLASSES
 from app.jobs.scheduler import run_due, run_selected
 from app.rag.retriever import get_retriever
-from app.repositories import users
-from app.services import catalogue_service, job_service
+from app.repositories import catalogue, users
+from app.services import catalogue_service, email_service, job_service
 
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Manage shared jobs")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("seed", help="load the synthetic demo jobs")
     ingest = commands.add_parser("ingest", help="import a CSV file")
     ingest.add_argument("file", type=Path)
     sync = commands.add_parser("sync", help="import current jobs from the providers")
@@ -38,6 +43,14 @@ def main(arguments: list[str] | None = None) -> int:
     admin = commands.add_parser("admin", help="grant or withdraw administrator rights")
     admin.add_argument("email")
     admin.add_argument("--revoke", action="store_true")
+    companies = commands.add_parser("companies", help="manage the company directory")
+    companies.add_argument("action", choices=["list", "verify", "add"])
+    companies.add_argument("--company", default="")
+    companies.add_argument("--ats", choices=[cls.info.key for cls in ATS_PROVIDER_CLASSES])
+    companies.add_argument("--identifier", default="")
+    companies.add_argument("--careers-url", default="")
+    companies.add_argument("--sector", default="")
+    commands.add_parser("outbox", help="show the last email of a development server")
     commands.add_parser("reindex", help="rebuild the vector index")
     options = parser.parse_args(arguments)
 
@@ -48,6 +61,10 @@ def main(arguments: list[str] | None = None) -> int:
     # These only touch the database, so they start without the embedding model.
     if options.command == "sync":
         return _synchronise(settings, options.due, options.provider)
+    if options.command == "companies":
+        return _companies(settings, options)
+    if options.command == "outbox":
+        return _show_last_email(settings)
     if options.command == "admin":
         return _set_admin(options.email, not options.revoke)
     if options.command == "reindex":
@@ -57,9 +74,7 @@ def main(arguments: list[str] | None = None) -> int:
     retriever = get_retriever()
     try:
         with new_session() as db:
-            if options.command == "seed":
-                print(f"Added {job_service.seed_demo_jobs(db, retriever)} demo jobs")
-            elif options.command == "reindex":
+            if options.command == "reindex":
                 print(f"Indexed {retriever.sync(db)} jobs")
             else:
                 parsed = parse_csv(options.file.read_bytes())
@@ -80,7 +95,52 @@ def main(arguments: list[str] | None = None) -> int:
     return 0
 
 
+def _companies(settings: Settings, options: argparse.Namespace) -> int:
+    with new_session() as db:
+        directory.seed(db)
+        if options.action == "add":
+            if not (options.company and options.ats and options.identifier):
+                print("Error: --company, --ats and --identifier are required", file=sys.stderr)
+                return 1
+            try:
+                board = directory.add(
+                    db,
+                    settings,
+                    company=options.company,
+                    ats=options.ats,
+                    identifier=options.identifier,
+                    careers_url=options.careers_url,
+                    sector=options.sector,
+                )
+            except AppError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"Added {board.company}: {board.published_jobs} published vacancies")
+            return 0
+        boards = catalogue.list_boards(db)
+        for board in boards:
+            if options.action == "verify" and board.ats:
+                directory.verify(settings, board)
+                db.commit()
+            source = f"{board.ats}/{board.identifier}" if board.ats else board.careers_url
+            print(
+                f"{board.company:<32} {board.status:<11} {board.published_jobs:>5} published "
+                f"{board.relevant_jobs:>4} imported  {source}"
+                + (f"  {board.error}" if board.error else "")
+            )
+    return 0
+
+
+def _show_last_email(settings: Settings) -> int:
+    message = email_service.last_in_outbox(settings)
+    print(message or "No email has been written on this server")
+    return 0
+
+
 def _synchronise(settings: Settings, only_due: bool, provider: str | None) -> int:
+    with new_session() as db:
+        directory.seed(db)
+        refresh_derived_fields(db)
     if only_due and provider is None:
         runs = run_due(new_session, settings)
     else:
