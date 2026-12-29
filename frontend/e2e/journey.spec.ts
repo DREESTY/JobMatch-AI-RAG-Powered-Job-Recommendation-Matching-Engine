@@ -48,6 +48,7 @@ async function ensureJobs(page: Page): Promise<boolean> {
 
 test("from registration to recommendations, analysis and skill gaps", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText(/source code/i)).toHaveCount(0);
   await screenshot(page, "landing");
   const email = await register(page);
 
@@ -144,6 +145,8 @@ test("natural-language search, own jobs and settings", async ({ page }) => {
   await page.getByLabel("Location").fill("0.5");
   await page.getByRole("button", { name: "Save weights" }).click();
   await expect(page.getByRole("button", { name: "Restore defaults" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Recommendation Ranking Priorities" })).toBeVisible();
+  await expect(page.getByText("up to +10")).toBeVisible();
   await page.getByRole("heading", { name: "AI explanations" }).scrollIntoViewIfNeeded();
   await screenshot(page, "settings");
   await page.getByRole("button", { name: "Restore defaults" }).click();
@@ -210,6 +213,7 @@ test("a forgotten password can be replaced once", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send link" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByText(/only sign in with Google have no password here/)).toBeVisible();
   if (!outbox) return;
 
   const link = await lastLink("reset-password");
@@ -255,4 +259,72 @@ test("works on a phone without horizontal scrolling", async ({ page }) => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `overflow on ${link}`).toBeLessThanOrEqual(0);
   }
+});
+
+test("login and registration offer Google and email", async ({ page, request }) => {
+  const options = await (await request.get("/api/auth/options")).json();
+  for (const route of ["/login", "/register"]) {
+    await page.goto(route);
+    await expect(page.getByText("or continue with email")).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeVisible();
+    if (options.google) await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+    else await expect(page.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+  }
+  if (options.google) return;
+  // Without credentials, the address leads back with an explanation instead of failing.
+  await page.goto("/api/auth/google/start?next=/jobs");
+  await expect(page).toHaveURL(/\/login\?google=google_not_configured$/);
+  await expect(page.getByText("Sign-in with Google is not set up on this server.")).toBeVisible();
+});
+
+test("only the content scrolls, on every screen size", async ({ page }) => {
+  await register(page);
+  await uploadResume(page);
+  await ensureJobs(page);
+  await page.getByRole("button", { name: "Find my matches" }).click();
+  await expect(page.getByRole("article").first()).toBeVisible();
+  const main = page.locator("#content");
+  const measure = () =>
+    page.evaluate(() => {
+      const content = document.querySelector("#content")!;
+      const root = document.documentElement;
+      return {
+        top: Math.round(content.scrollTop),
+        rest: Math.round(content.scrollHeight - content.clientHeight - content.scrollTop),
+        page: [window.scrollY, root.scrollHeight - window.innerHeight, root.scrollWidth - window.innerWidth, content.scrollWidth - content.clientWidth],
+      };
+    });
+  for (const [name, width, height] of [["desktop", 1360, 900], ["tablet", 820, 1180], ["mobile", 390, 844], ["small phone", 320, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Skills that match" })).toBeVisible();
+    const logo = page.getByRole("link", { name: "JobMatch AI" });
+    const before = await logo.boundingBox();
+    const box = (await main.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(async () => {
+      await page.mouse.wheel(0, 2000);
+      const { rest } = await measure();
+      expect(rest, name).toBeLessThanOrEqual(1);
+    }).toPass();
+    const { top, page: document } = await measure();
+    expect(top, name).toBeGreaterThan(100);
+    expect(document, `${name}: the document must not scroll`).toEqual([0, 0, 0, 0]);
+    expect(await logo.boundingBox()).toEqual(before);
+    // The end of the last card is on the screen.
+    const last = (await main.locator("section").last().boundingBox())!;
+    expect(last.y + last.height, name).toBeLessThanOrEqual(height);
+  }
+  // The next page starts at the top, "back" returns to the old position, and keys scroll.
+  await page.setViewportSize({ width: 1360, height: 700 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Skills that match" })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect.poll(async () => (await measure()).rest).toBeLessThanOrEqual(1);
+  const position = (await measure()).top;
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  expect((await measure()).top).toBe(0);
+  await page.goBack();
+  await expect.poll(async () => Math.abs((await measure()).top - position)).toBeLessThanOrEqual(2);
 });
