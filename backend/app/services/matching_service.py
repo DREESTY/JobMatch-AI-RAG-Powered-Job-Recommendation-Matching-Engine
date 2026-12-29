@@ -17,6 +17,7 @@ from app.models import (
     utcnow,
 )
 from app.rag.embeddings import Vectors
+from app.rag.priorities import may_recommend, priority_points
 from app.rag.rag_pipeline import explain_match, find_evidence
 from app.rag.ranking import (
     CandidateFeatures,
@@ -28,7 +29,7 @@ from app.rag.retriever import JobRetriever
 from app.repositories import jobs as job_repository
 from app.repositories import recommendations as recommendation_repository
 from app.repositories import users
-from app.schemas.jobs import JobDetail, JobFilters, JobSummary
+from app.schemas.jobs import JobDetail, JobSummary
 from app.schemas.matching import (
     Evidence,
     Explanation,
@@ -37,7 +38,7 @@ from app.schemas.matching import (
     MatchResult,
     RecommendationItem,
 )
-from app.schemas.ranking import RankingWeights
+from app.schemas.ranking import RankingPriorities, RankingWeights
 from app.services.profile_service import candidate_vectors, is_matchable
 from app.utils.text import stable_hash
 
@@ -59,6 +60,7 @@ class CandidateContext:
     vectors: Vectors
     features: CandidateFeatures
     weights: RankingWeights
+    priorities: RankingPriorities
     retriever: JobRetriever
 
     def signals(self, job_id: int) -> SemanticSignals:
@@ -72,7 +74,9 @@ class CandidateContext:
         return SemanticSignals(cosine=cosine, overall=scale(cosine), experience_relevance=relevance)
 
     def score(self, job: Job) -> MatchResult:
-        return score_match(self.features, job, self.signals(job.id), self.weights)
+        match = score_match(self.features, job, self.signals(job.id), self.weights)
+        match.priorities = priority_points(self.features, job, self.priorities, utcnow())
+        return match
 
 
 def load_context(
@@ -89,6 +93,7 @@ def load_context(
         vectors=vectors,
         features=CandidateFeatures.from_profile(profile),
         weights=weights_for(user, settings),
+        priorities=settings.ranking_priorities,
         retriever=retriever,
     )
 
@@ -103,15 +108,16 @@ def require_context(
 
 
 def generate(
-    db: Session, user: User, retriever: JobRetriever, settings: Settings, *, demo: bool = False
+    db: Session, user: User, retriever: JobRetriever, settings: Settings
 ) -> GenerateResponse:
     """Retrieve candidate jobs with hybrid search, rank them and store the best.
 
-    Real and demo jobs have separate results; a run replaces only those of its kind.
+    Jobs that the candidate cannot take are left out before the retrieval, so they do not
+    use up places among the retrieved jobs.
     """
     context = require_context(db, user, retriever, settings)
     retriever.sync(db, wait=False)
-    visible = _searchable(db, user, retriever, demo)
+    visible = _searchable(db, user, retriever, context.features)
     profile = context.profile
     keyword_query = " ".join([profile.headline, *profile.preferred_roles, *profile.skills])
     retrieved = retriever.retrieve(context.vectors, keyword_query, visible).fused
@@ -119,20 +125,20 @@ def generate(
     jobs = job_repository.get_many(db, [job_id for job_id, _ in retrieved])
     scored = [(job, context.score(job)) for job in jobs.values()]
     scored = [pair for pair in scored if pair[1].score >= settings.min_recommendation_score]
-    scored.sort(key=lambda pair: (-pair[1].score, pair[0].id))
+    scored.sort(key=lambda pair: (-rank_score(pair[1]), pair[0].id))
     scored = scored[: settings.max_recommendations]
 
     generated_at = utcnow()
-    fingerprint = _fingerprint(profile, context.weights, visible, retriever)
+    fingerprint = _fingerprint(profile, context.weights, visible, retriever, settings)
     recommendation_repository.replace_all(
         db,
         user.id,
-        demo,
         [
             Recommendation(
                 user_id=user.id,
                 job_id=job.id,
                 score=match.score,
+                rank_score=rank_score(match),
                 match=match.model_dump(mode="json"),
                 fingerprint=fingerprint,
                 created_at=generated_at,
@@ -144,13 +150,26 @@ def generate(
     return GenerateResponse(
         generated=len(scored),
         jobs_considered=len(retrieved),
-        top_score=scored[0][1].score if scored else None,
+        top_score=max((match.score for _, match in scored), default=None),
         generated_at=generated_at,
     )
 
 
-def _searchable(db: Session, user: User, retriever: JobRetriever, demo: bool) -> dict[int, str]:
-    return retriever.indexed(job_repository.visible_hashes(db, user.id, JobFilters(demo=demo)))
+def rank_score(match: MatchResult) -> float:
+    return round(match.score + sum(part.points for part in match.priorities), 1)
+
+
+def _searchable(
+    db: Session, user: User, retriever: JobRetriever, features: CandidateFeatures
+) -> dict[int, str]:
+    """Indexed open jobs that the candidate can take. Own imports always count."""
+    return retriever.indexed(
+        {
+            job.id: job.content_hash
+            for job in job_repository.visible_facts(db, user.id)
+            if job.owner_id is not None or may_recommend(features, job)
+        }
+    )
 
 
 def _fingerprint(
@@ -158,11 +177,13 @@ def _fingerprint(
     weights: RankingWeights,
     visible: dict[int, str],
     retriever: JobRetriever,
+    settings: Settings,
 ) -> str:
     return stable_hash(
         [
             profile.content_hash,
             weights.model_dump(),
+            settings.ranking_priorities.model_dump(),
             sorted(visible.items()),
             retriever.embeddings.name,
         ]
@@ -179,8 +200,8 @@ def is_stale(
     profile = users.get_profile(db, user.id)
     if latest is None or profile is None:
         return False
-    visible = _searchable(db, user, retriever, latest.job.is_demo)
-    current = _fingerprint(profile, weights_for(user, settings), visible, retriever)
+    visible = _searchable(db, user, retriever, CandidateFeatures.from_profile(profile))
+    current = _fingerprint(profile, weights_for(user, settings), visible, retriever, settings)
     return current != latest.fingerprint
 
 
@@ -189,6 +210,8 @@ def to_item(recommendation: Recommendation) -> RecommendationItem:
     return RecommendationItem(
         job=JobSummary.model_validate(recommendation.job),
         score=match.score,
+        rank_score=recommendation.rank_score,
+        priorities=match.priorities,
         skill_match_percent=match.skill_match_percent,
         experience_compatibility=match.experience_compatibility,
         matched_skills=[s.skill for s in match.skills if s.status == "matched"],

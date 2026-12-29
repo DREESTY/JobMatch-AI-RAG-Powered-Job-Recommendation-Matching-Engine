@@ -5,6 +5,7 @@ source and gets no country, instead of a guess.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 WORLDWIDE = "Worldwide"
@@ -114,9 +115,9 @@ _REGIONS: dict[str, tuple[tuple[str, ...], frozenset[str]]] = {
 
 # Canonical city -> (country, other spellings).
 _CITIES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "Bengaluru": ("India", ("bangalore",)),
+    "Bengaluru": ("India", ("bangalore", "bangaluru", "banglore")),
     "Mumbai": ("India", ("bombay", "navi mumbai")),
-    "Delhi": ("India", ("new delhi", "delhi ncr")),
+    "Delhi": ("India", ("new delhi", "delhi ncr", "ncr")),
     "Gurugram": ("India", ("gurgaon",)),
     "Noida": ("India", ("greater noida",)),
     "Hyderabad": ("India", ()),
@@ -136,6 +137,22 @@ _CITIES: dict[str, tuple[str, tuple[str, ...]]] = {
     "Surat": ("India", ()),
     "Visakhapatnam": ("India", ("vizag",)),
     "Mysuru": ("India", ("mysore",)),
+    "Faridabad": ("India", ()),
+    "Ghaziabad": ("India", ()),
+    "Vadodara": ("India", ("baroda",)),
+    "Gandhinagar": ("India", ("gift city",)),
+    "Nashik": ("India", ("nasik",)),
+    "Bhopal": ("India", ()),
+    "Goa": ("India", ()),
+    "Mangaluru": ("India", ("mangalore",)),
+    "Vijayawada": ("India", ("vijaywada",)),
+    "Madurai": ("India", ()),
+    "Patna": ("India", ()),
+    "Mohali": ("India", ()),
+    "Guwahati": ("India", ()),
+    "Dehradun": ("India", ()),
+    "Kanpur": ("India", ()),
+    "Ludhiana": ("India", ()),
     "London": ("United Kingdom", ()),
     "Edinburgh": ("United Kingdom", ()),
     "Glasgow": ("United Kingdom", ()),
@@ -231,6 +248,33 @@ _CITIES: dict[str, tuple[str, tuple[str, ...]]] = {
     "Johannesburg": ("South Africa", ()),
 }  # fmt: skip
 
+# Cities that "Delhi NCR" stands for.
+_NCR = ("Delhi", "Gurugram", "Noida", "Faridabad", "Ghaziabad")
+
+# Indian states -> (other spellings, cities listed above).
+_INDIAN_STATES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "Andhra Pradesh": ((), ("Visakhapatnam", "Vijayawada")),
+    "Assam": ((), ("Guwahati",)),
+    "Bihar": ((), ("Patna",)),
+    "Chandigarh": ((), ("Chandigarh",)),
+    "Delhi": ((), ("Delhi",)),
+    "Goa": ((), ("Goa",)),
+    "Gujarat": ((), ("Ahmedabad", "Surat", "Vadodara", "Gandhinagar")),
+    "Haryana": ((), ("Gurugram", "Faridabad")),
+    "Karnataka": ((), ("Bengaluru", "Mysuru", "Mangaluru")),
+    "Kerala": ((), ("Kochi", "Thiruvananthapuram")),
+    "Madhya Pradesh": ((), ("Indore", "Bhopal")),
+    "Maharashtra": ((), ("Mumbai", "Pune", "Nagpur", "Nashik")),
+    "Odisha": (("orissa",), ("Bhubaneswar",)),
+    "Punjab": ((), ("Mohali", "Ludhiana")),
+    "Rajasthan": ((), ("Jaipur",)),
+    "Tamil Nadu": (("tamilnadu",), ("Chennai", "Coimbatore", "Madurai")),
+    "Telangana": ((), ("Hyderabad",)),
+    "Uttar Pradesh": ((), ("Noida", "Ghaziabad", "Lucknow", "Kanpur")),
+    "Uttarakhand": ((), ("Dehradun",)),
+    "West Bengal": ((), ("Kolkata",)),
+}
+
 _COUNTRY_BY_ALIAS = {
     alias.lower(): name
     for name, (_, aliases) in _COUNTRIES.items()
@@ -242,6 +286,23 @@ _REGION_BY_ALIAS = {
 _CITY_BY_ALIAS = {
     alias.lower(): name for name, (_, aliases) in _CITIES.items() for alias in (name, *aliases)
 }
+_STATE_BY_ALIAS = {
+    alias.lower(): name
+    for name, (aliases, _) in _INDIAN_STATES.items()
+    for alias in (name, *aliases)
+}
+_STATE_OF_CITY = {city: state for state, (_, cities) in _INDIAN_STATES.items() for city in cities}
+# Punjab is also a province of Pakistan, so alone it does not name a country.
+_AMBIGUOUS_STATES = {"Punjab"}
+
+
+def _words(names: Iterable[str]) -> re.Pattern[str]:
+    ordered = sorted(names, key=len, reverse=True)
+    return re.compile(rf"(?<!\w)({'|'.join(map(re.escape, ordered))})(?!\w)", re.I)
+
+
+_INDIAN_CITY = _words(a for a, name in _CITY_BY_ALIAS.items() if _CITIES[name][0] == "India")
+_INDIAN_STATE = _words(_STATE_BY_ALIAS)
 _BY_CODE = {code: name for name, (code, _) in _COUNTRIES.items()}
 
 # State codes shared with a country (CA, DE, IN) are left out.
@@ -273,6 +334,9 @@ class Location:
 
     text: str | None
     countries: tuple[str, ...] = ()
+    # Indian cities and states that the text names, for filters and statistics.
+    cities: tuple[str, ...] = ()
+    states: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -303,11 +367,36 @@ def is_region(value: str) -> bool:
 
 
 def normalise_location(raw: str | None, countries: list[str] | None = None) -> Location:
-    """Clean a location and derive its countries.
+    """Clean a location and derive its countries, and its Indian cities and states.
 
     ``countries`` are those that the source states explicitly. They win over anything
     read from the text.
     """
+    found = _country_and_text(raw, countries)
+    # "Bengaluru, India; New York, United States" names a country for each place.
+    groups = [part for part in re.split(r"\s*[;|]\s*", raw or "") if part.strip()]
+    if len(groups) > 1 and not countries:
+        each = [_country_and_text(group, None).countries for group in groups]
+        found = Location(found.text, tuple(dict.fromkeys(name for one in each for name in one)))
+    cities, states = indian_places(raw or "")
+    # "London, Ontario, Canada" shows that a city name alone proves little; a stated
+    # country that is not India therefore wins over the name of an Indian city.
+    if (cities or set(states) - _AMBIGUOUS_STATES) and not found.countries:
+        found = Location(found.text, ("India",))
+    if "India" not in found.countries:
+        return found
+    return Location(found.text, found.countries, cities, states)
+
+
+def indian_places(text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Indian cities and states named in a location, in canonical spelling."""
+    cities = tuple(dict.fromkeys(_CITY_BY_ALIAS[m.lower()] for m in _INDIAN_CITY.findall(text)))
+    named = [_STATE_BY_ALIAS[m.lower()] for m in _INDIAN_STATE.findall(text)]
+    states = dict.fromkeys([*named, *(_STATE_OF_CITY[city] for city in cities)])
+    return cities, tuple(states)
+
+
+def _country_and_text(raw: str | None, countries: list[str] | None = None) -> Location:
     stated = tuple(
         dict.fromkeys(country_name(c) or c.replace(",", "").strip() for c in countries or [] if c)
     )
@@ -356,8 +445,11 @@ def _summary(countries: tuple[str, ...]) -> str | None:
 
 
 def find_place(text: str) -> Place | None:
-    """The place named by a filter value, e.g. "Bangalore", "UK" or "Europe"."""
+    """The place named by a filter value, e.g. "Bangalore", "Kerala", "UK" or "Europe"."""
     key = text.strip().lower()
+    if key == "delhi ncr" or key == "ncr":
+        names = [n for c in _NCR for n in (c, *_CITIES[c][1])]
+        return Place("Delhi NCR", frozenset({"India"}), tuple(names))
     if city := _CITY_BY_ALIAS.get(key):
         home, aliases = _CITIES[city]
         return Place(city, frozenset({home}), (city, *aliases))
@@ -365,12 +457,16 @@ def find_place(text: str) -> Place | None:
         return Place(country, frozenset({country}))
     if region := _REGION_BY_ALIAS.get(key):
         return Place(region, _REGIONS[region][1])
+    if state := _STATE_BY_ALIAS.get(key):
+        spellings, cities = _INDIAN_STATES[state]
+        names = [state, *spellings, *(n for c in cities for n in (c, *_CITIES[c][1]))]
+        return Place(state, frozenset({"India"}), tuple(names))
     return None
 
 
 def place_in_query(query: str) -> tuple[Place, str] | None:
     """The most specific known place in a sentence, with the words that name it."""
-    for aliases in (_CITY_BY_ALIAS, _COUNTRY_BY_ALIAS, _REGION_BY_ALIAS):
+    for aliases in (_CITY_BY_ALIAS, _STATE_BY_ALIAS, _COUNTRY_BY_ALIAS, _REGION_BY_ALIAS):
         for alias in sorted(aliases, key=len, reverse=True):
             # "us" and "eu" are also ordinary words or fragments when in lower case.
             flags = 0 if len(alias) == 2 else re.I

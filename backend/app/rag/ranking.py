@@ -9,6 +9,7 @@ of being hired.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -17,12 +18,13 @@ from app.rag.embeddings import Vectors
 from app.schemas.matching import MatchResult, ScoreComponent, SkillMatch
 from app.schemas.ranking import RankingWeights
 from app.utils.levels import EDUCATION_ORDER, EXPERIENCE_ORDER
-from app.utils.places import countries_of
+from app.utils.places import countries_of, find_place
 from app.utils.skills import expand_skills, extract_skills, normalize_skills, related_skills
 
 # Credit for a related tool (e.g. TensorFlow where PyTorch is required).
 RELATED_CREDIT = 0.4
-_LEVEL_SCORES = {0: 1.0, 1: 0.6, 2: 0.25}
+# Distance in EXPERIENCE_ORDER -> score. Entry and junior are half a step apart.
+_LEVEL_SCORES = {0: 1.0, 0.5: 0.8, 1: 0.6, 1.5: 0.4, 2: 0.25}
 
 _LABELS = {
     "semantic": "Semantic similarity",
@@ -46,6 +48,10 @@ class CandidateFeatures:
     education_level: str
     preferred_locations: tuple[str, ...]
     open_to_remote: bool
+    # Countries of the preferred locations, or India without any.
+    wanted_countries: frozenset[str] = frozenset({"India"})
+    job_types: tuple[str, ...] = ()
+    strict_experience: bool = False
 
     @classmethod
     def from_profile(
@@ -66,6 +72,10 @@ class CandidateFeatures:
             education_level=max(levels, key=EDUCATION_ORDER.__getitem__, default="none"),
             preferred_locations=tuple(place.lower() for place in profile.preferred_locations),
             open_to_remote=profile.open_to_remote,
+            wanted_countries=countries_of(tuple(profile.preferred_locations))
+            or frozenset({"India"}),
+            job_types=tuple(profile.preferred_job_types or ()),
+            strict_experience=bool(profile.strict_experience),
         )
 
 
@@ -227,10 +237,13 @@ def _education(features: CandidateFeatures, job: Job) -> tuple[float | None, str
 
 def _location(features: CandidateFeatures, job: Job) -> tuple[float, str] | None:
     if job.is_remote and features.open_to_remote:
-        wanted = countries_of(features.preferred_locations)
         # Many remote jobs only accept candidates from certain countries.
-        if wanted and job.countries and not wanted & set(job.countries):
+        if job.countries and not features.wanted_countries & set(job.countries):
             return 0.0, f"Remote, but only open to candidates in: {job.location}"
+        if not job.countries and job.india_eligible is False:
+            return 0.0, "Remote, but the description limits it to another country"
+        if not job.countries and job.remote_scope == "unknown":
+            return 0.5, "Remote, but the listing does not say from which countries"
         return 1.0, "Remote, which you are open to"
     if not features.preferred_locations:
         return None
@@ -238,10 +251,20 @@ def _location(features: CandidateFeatures, job: Job) -> tuple[float, str] | None
         return 0.0, "Remote, which you are not looking for"
     if not job.location:
         return None
-    location = job.location.lower()
-    if any(place in location or location in place for place in features.preferred_locations):
+    if any(matches_place(place, job) for place in features.preferred_locations):
         return 1.0, f"{job.location} is one of your preferred locations"
     return 0.0, f"{job.location} is not among your preferred locations"
+
+
+def matches_place(wanted: str, job: Any) -> bool:
+    """Whether a job is at a preferred location, in any spelling of its name."""
+    location = (job.location or "").lower()
+    place = find_place(wanted)
+    if place is None:
+        return bool(location) and (wanted.lower() in location or location in wanted.lower())
+    if place.is_city:
+        return any(name.lower() in location for name in place.city_names)
+    return bool(place.countries & set(job.countries))
 
 
 def _level(features: CandidateFeatures, job: Job) -> tuple[float, str] | None:

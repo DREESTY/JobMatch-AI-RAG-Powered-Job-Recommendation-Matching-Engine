@@ -23,3 +23,17 @@ class RankingWeights(BaseModel):
         if self.semantic + self.required_skills <= 0:
             raise ValueError("At least one of semantic or required_skills must be above zero")
         return self
+
+
+class RankingPriorities(BaseModel):
+    """Points added to the match score to decide the order of recommendations.
+
+    They are shown separately and never change the match score itself.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    india_location: float = Field(default=10, ge=0, le=30)
+    experience_level: float = Field(default=8, ge=0, le=30)
+    employer_source: float = Field(default=4, ge=0, le=30)
+    freshness: float = Field(default=3, ge=0, le=30)

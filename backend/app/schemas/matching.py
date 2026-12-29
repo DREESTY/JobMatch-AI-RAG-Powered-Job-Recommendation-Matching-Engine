@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.catalogue import CatalogueStatistics
 from app.schemas.jobs import JobDetail, JobSummary
-from app.schemas.ranking import RankingWeights
+from app.schemas.ranking import RankingPriorities, RankingWeights
 from app.utils.levels import ExperienceLevel
 
 
@@ -36,6 +36,16 @@ class Evidence(BaseModel):
     similarity: float = Field(description="Cosine similarity; not a probability")
 
 
+class PriorityPoint(BaseModel):
+    """A reason why a recommendation is listed earlier. Not part of the match score."""
+
+    key: str
+    label: str
+    points: float
+    maximum: float
+    detail: str
+
+
 class MatchResult(BaseModel):
     score: float = Field(ge=0, le=100)
     components: list[ScoreComponent]
@@ -48,11 +58,16 @@ class MatchResult(BaseModel):
     education_compatibility: Literal["meets", "below", "not_specified"]
     education_detail: str
     semantic_similarity: float
+    priorities: list[PriorityPoint] = Field(
+        default_factory=list, description="Points that decide the order, on top of the score"
+    )
 
 
 class RecommendationItem(BaseModel):
     job: JobSummary
     score: float
+    rank_score: float = Field(description="Match score plus priority points; decides the order")
+    priorities: list[PriorityPoint]
     skill_match_percent: float | None
     experience_compatibility: str
     matched_skills: list[str]
@@ -185,4 +200,9 @@ class UserSettings(BaseModel):
     ai_explanations_enabled: bool
     ranking_weights: RankingWeights
     uses_default_weights: bool
+    ranking_priorities: RankingPriorities
     llm_available: bool
+    llm_status: Literal["ready", "missing_key", "unusable", "switched_off"]
+    llm_provider: str | None
+    llm_model: str | None
+    llm_setting: str | None = Field(description="Environment variable that is missing, if any")
