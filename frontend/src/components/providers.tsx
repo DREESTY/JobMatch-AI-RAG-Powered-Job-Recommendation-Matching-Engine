@@ -6,6 +6,8 @@ import { Toaster } from "sonner";
 
 import { ApiError } from "@/lib/api";
 
+import { ServerWakeUp } from "./server-wake-up";
+
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
@@ -24,6 +26,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {children}
+      <ServerWakeUp />
       <Toaster position="top-right" richColors closeButton />
     </QueryClientProvider>
   );

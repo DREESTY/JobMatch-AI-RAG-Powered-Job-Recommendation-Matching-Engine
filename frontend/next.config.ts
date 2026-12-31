@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+if (process.env.VERCEL && !process.env.BACKEND_URL) {
+  throw new Error("Set the environment variable BACKEND_URL to the address of the API.");
+}
+
 // Read at build time. The browser only talks to this origin, which keeps the session
 // cookie first-party even when the API is hosted on another domain.
 const backendUrl = (process.env.BACKEND_URL ?? "http://localhost:8000").replace(/\/$/, "");
