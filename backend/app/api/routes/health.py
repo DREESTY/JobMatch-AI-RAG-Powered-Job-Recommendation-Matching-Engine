@@ -23,13 +23,14 @@ def health(
 ) -> HealthResponse:
     """Readiness check. Database failures are reported as 503 by the error handlers."""
     db.execute(text("SELECT 1"))
+    jobs, passages = retriever.size()
     response.headers["Cache-Control"] = "no-store"
     return HealthResponse(
         status="ok",
         embedding_model=retriever.embeddings.name,
         semantic_embeddings=retriever.embeddings.is_semantic,
-        indexed_jobs=len(retriever.vectors.job_hashes),
-        indexed_passages=retriever.vectors.passage_count,
+        indexed_jobs=jobs,
+        indexed_passages=passages,
         llm_configured=settings.llm_configured,
         email_configured=settings.email_configured,
     )

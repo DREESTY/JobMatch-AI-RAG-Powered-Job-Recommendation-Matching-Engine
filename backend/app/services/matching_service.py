@@ -1,7 +1,9 @@
 """Score jobs for a candidate, store recommendations and explain matches."""
 
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, field
 
+import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -16,6 +18,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.rag.documents import job_passages
 from app.rag.embeddings import Vectors
 from app.rag.priorities import may_recommend, priority_points
 from app.rag.rag_pipeline import explain_match, find_evidence
@@ -43,6 +46,7 @@ from app.services.profile_service import candidate_vectors, is_matchable
 from app.utils.text import stable_hash
 
 _PRACTICE_SECTIONS = {"experience", "projects"}
+_NO_VECTORS = np.zeros((0, 0), dtype=np.float32)
 
 
 def weights_for(user: User, settings: Settings) -> RankingWeights:
@@ -62,9 +66,16 @@ class CandidateContext:
     weights: RankingWeights
     priorities: RankingPriorities
     retriever: JobRetriever
+    job_vectors: dict[int, Vectors] = field(default_factory=dict)
+
+    def prepare(self, job_ids: Collection[int]) -> None:
+        """Load the vectors of several jobs at once."""
+        self.job_vectors |= self.retriever.job_vectors(job_ids)
 
     def signals(self, job_id: int) -> SemanticSignals:
-        _, job_vectors = self.retriever.vectors.job_vectors(job_id)
+        if job_id not in self.job_vectors:
+            self.prepare([job_id])
+        job_vectors = self.job_vectors.get(job_id, _NO_VECTORS)
         scale = self.retriever.embeddings.scale_similarity
         cosine = semantic_similarity(self.vectors, job_vectors)
         practice = [i for i, c in enumerate(self.chunks) if c.section in _PRACTICE_SECTIONS]
@@ -123,6 +134,7 @@ def generate(
     retrieved = retriever.retrieve(context.vectors, keyword_query, visible).fused
 
     jobs = job_repository.get_many(db, [job_id for job_id, _ in retrieved])
+    context.prepare(jobs)
     scored = [(job, context.score(job)) for job in jobs.values()]
     scored = [pair for pair in scored if pair[1].score >= settings.min_recommendation_score]
     scored.sort(key=lambda pair: (-rank_score(pair[1]), pair[0].id))
@@ -236,11 +248,12 @@ def analyse(
     """Full analysis of one job. Cached AI explanations are reused when still valid."""
     context = require_context(db, user, retriever, settings)
     # Only a job that is not indexed yet is worth waiting for.
-    retriever.sync(db, wait=not retriever.indexed({job.id: job.content_hash}))
+    retriever.sync(db, wait=not retriever.indexed({job.id: job.content_hash}), job_id=job.id)
     match = context.score(job)
-    passages, _ = retriever.vectors.job_vectors(job.id)
     evidence = find_evidence(
-        [(chunk.section, chunk.text) for chunk in context.chunks], passages, retriever.embeddings
+        [(chunk.section, chunk.text) for chunk in context.chunks],
+        job_passages(job),
+        retriever.embeddings,
     )
     active_llm = llm if user.ai_explanations_enabled else None
     explanation = _explanation(

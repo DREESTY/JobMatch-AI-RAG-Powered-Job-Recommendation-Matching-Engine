@@ -145,6 +145,7 @@ def search_jobs(
     context = matching_service.load_context(db, user, retriever, settings) if user else None
     if context is not None:
         jobs = job_repository.get_many(db, [hit.job.id for hit in hits])
+        context.prepare(jobs)
         for hit in hits:
             hit.match_score = context.score(jobs[hit.job.id]).score
     return JobSearchResponse(

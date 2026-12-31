@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     storage_dir: Path = Path("storage")
     max_upload_mb: int = Field(default=5, gt=0, le=50)
 
+    # Resumes go to a private bucket at Supabase if both are set, otherwise to storage_dir.
+    supabase_url: str = ""
+    supabase_secret_key: SecretStr | None = None
+    resume_bucket: str = Field(default="resumes", pattern=r"^[a-z0-9-]+$")
+
     # Account emails. Without a key, a development server writes them to storage/outbox.
     app_base_url: str = "http://localhost:3000"
     resend_api_key: SecretStr | None = None
@@ -46,8 +51,16 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str = ""
 
-    embedding_provider: Literal["sentence-transformers", "hashing"] = "sentence-transformers"
+    embedding_provider: Literal["sentence-transformers", "onnx", "hashing"] = (
+        "sentence-transformers"
+    )
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+    # For "onnx": the folder of the model files (default: in storage_dir) and processor threads.
+    embedding_onnx_dir: Path | None = None
+    embedding_threads: int = Field(default=1, ge=1, le=64)
+    # "database" keeps the search indexes in PostgreSQL (with pgvector) instead of in memory.
+    index_backend: Literal["files", "database"] = "files"
 
     hybrid_strategy: Literal["rrf", "weighted"] = "rrf"
     semantic_weight: float = Field(default=0.6, ge=0)
@@ -124,6 +137,14 @@ class Settings(BaseSettings):
             raise ValueError("must be the address of the website, e.g. https://jobs.example.com")
         return value.rstrip("/")
 
+    @field_validator("supabase_url")
+    @classmethod
+    def _project_address(cls, value: str) -> str:
+        # The secret key is sent there, so nothing but a plain HTTPS address is accepted.
+        if value and not re.fullmatch(r"https://[a-z0-9.-]+/?", value):
+            raise ValueError("must be the project address, e.g. https://abc.supabase.co")
+        return value.rstrip("/")
+
     @field_validator("google_redirect_uri")
     @classmethod
     def _callback_address(cls, value: str) -> str:
@@ -170,6 +191,10 @@ class Settings(BaseSettings):
             if self.environment == "production":
                 raise ValueError("DATABASE_URL must be set in production")
             self.database_url = f"sqlite:///{(self.storage_dir / 'jobmatch.db').as_posix()}"
+        if self.index_backend == "database" and self.database_url.startswith("sqlite"):
+            raise ValueError("INDEX_BACKEND=database needs PostgreSQL")
+        if bool(self.supabase_url) != (self.supabase_secret_key is not None):
+            raise ValueError("SUPABASE_URL and SUPABASE_SECRET_KEY must be set together")
         if self.jwt_secret is None:
             if self.environment == "production":
                 raise ValueError("JWT_SECRET must be set in production")
@@ -182,6 +207,10 @@ class Settings(BaseSettings):
     @property
     def upload_dir(self) -> Path:
         return self.storage_dir / "uploads"
+
+    @property
+    def onnx_dir(self) -> Path:
+        return self.embedding_onnx_dir or self.storage_dir / "models"
 
     @property
     def index_dir(self) -> Path:

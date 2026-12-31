@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Header, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 
-from app.api.deps import CurrentUser, DbDep, SessionFactoryDep, SettingsDep
+from app.api.deps import CurrentUser, DbDep, SessionFactoryDep, SettingsDep, StorageDep
 from app.core.config import Settings
 from app.core.errors import RateLimitedError
 from app.core.rate_limit import reset_address_limiter, reset_client_limiter, token_limiter
@@ -288,11 +288,11 @@ def delete_account(
     response: Response,
     user: CurrentUser,
     db: DbDep,
-    settings: SettingsDep,
+    storage: StorageDep,
 ) -> None:
     """Delete the account. Needs the password or, without one, a recent sign-in with Google."""
     signed_in_at = request.state.signed_in_at
-    auth_service.delete_account(db, user, data.password, signed_in_at, settings)
+    auth_service.delete_account(db, user, data.password, signed_in_at, storage)
     response.delete_cookie(COOKIE_NAME)
 
 

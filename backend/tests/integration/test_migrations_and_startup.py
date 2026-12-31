@@ -14,6 +14,7 @@ from app.database.migrations import upgrade_database
 from app.database.session import Base, get_engine
 from app.models import SyncRun, User
 from app.rag import embeddings, retriever
+from app.services import file_storage
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def real_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "none")
     cached = (
         config.get_settings, session_module.get_engine, embeddings.get_embedding_service,
-        retriever.get_retriever,
+        retriever.get_retriever, file_storage.get_storage,
     )  # fmt: skip
     for function in cached:
         function.cache_clear()

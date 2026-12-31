@@ -15,6 +15,7 @@ from app.jobs import directory
 from app.jobs.maintenance import refresh_derived_fields
 from app.rag.indexer import index_updates
 from app.rag.retriever import get_retriever
+from app.services.file_storage import SupabaseStorage, get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
     upgrade_database()
+    storage = get_storage()
+    if isinstance(storage, SupabaseStorage):
+        storage.prepare(settings.max_upload_mb * 1024 * 1024)
     retriever = get_retriever()  # loads the embedding model, so the first request is fast
     with new_session() as db:
         directory.seed(db)

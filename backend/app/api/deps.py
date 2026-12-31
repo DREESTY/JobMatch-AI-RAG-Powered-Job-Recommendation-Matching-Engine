@@ -13,10 +13,12 @@ from app.jobs.ingestion import SessionFactory
 from app.llm.client import LLMClient, get_llm_client
 from app.models import User
 from app.rag.retriever import JobRetriever, get_retriever
+from app.services.file_storage import FileStorage, get_storage
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DbDep = Annotated[Session, Depends(get_db)]
 RetrieverDep = Annotated[JobRetriever, Depends(get_retriever)]
+StorageDep = Annotated[FileStorage, Depends(get_storage)]
 LLMDep = Annotated[LLMClient | None, Depends(get_llm_client)]
 
 _bearer = HTTPBearer(auto_error=False, description="Token returned by /api/auth/login")

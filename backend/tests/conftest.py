@@ -28,6 +28,7 @@ from app.llm.client import get_llm_client
 from app.main import create_app
 from app.rag.embeddings import build_embedding_service
 from app.rag.retriever import JobRetriever, get_retriever
+from app.services.file_storage import LocalStorage, get_storage
 from tests.builders import JOBS_CSV, make_pdf
 
 # Real password hashing is slow by design; the cheapest parameters keep tests quick.
@@ -102,6 +103,7 @@ def app(settings, session_factory, retriever):
         get_session_factory: lambda: session_factory,
         get_retriever: lambda: retriever,
         get_llm_client: lambda: None,
+        get_storage: lambda: LocalStorage(settings.upload_dir),
     }
     login_limiter._failures.clear()
     search_limiter.clear()

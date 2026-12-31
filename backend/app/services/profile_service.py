@@ -1,7 +1,6 @@
 """Candidate profiles: resume upload, manual edits and embeddings."""
 
-import logging
-from pathlib import Path, PurePath
+from pathlib import PurePath
 from uuid import uuid4
 
 import numpy as np
@@ -16,10 +15,9 @@ from app.repositories import users
 from app.resume.extractor import ExtractionResult, extract_profile, summarise_experience
 from app.resume.parser import extract_text
 from app.schemas.profile import ProfileContent, ProfileResponse, ProfileUpdate
+from app.services.file_storage import FileStorage
 from app.utils.skills import group_by_category, normalize_skills
 from app.utils.text import stable_hash
-
-logger = logging.getLogger(__name__)
 
 
 def get_or_create(db: Session, user: User) -> CandidateProfile:
@@ -69,6 +67,7 @@ def import_resume(
     content: bytes,
     embeddings: EmbeddingService,
     settings: Settings,
+    storage: FileStorage,
 ) -> tuple[CandidateProfile, ExtractionResult]:
     """Replace the extracted part of the profile; job preferences are kept."""
     if len(content) > settings.max_upload_mb * 1024 * 1024:
@@ -81,9 +80,7 @@ def import_resume(
     previous_path = profile.resume_path
     # The stored name is random: nothing user-supplied ends up in a path.
     relative_path = f"{user.id}/{uuid4().hex}{PurePath(display_name).suffix.lower()}"
-    target = settings.upload_dir / relative_path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(content)
+    storage.save(relative_path, content)
     try:
         profile.resume_filename = display_name
         profile.resume_path = relative_path
@@ -94,10 +91,10 @@ def import_resume(
         _refresh_embeddings(profile, embeddings)
         db.commit()
     except Exception:
-        target.unlink(missing_ok=True)
+        storage.delete(relative_path)
         raise
     if previous_path:
-        _delete_file(settings, previous_path)
+        storage.delete(previous_path)
     return profile, result
 
 
@@ -112,7 +109,7 @@ def update_profile(
     return profile
 
 
-def delete_resume(db: Session, user: User, settings: Settings) -> CandidateProfile:
+def delete_resume(db: Session, user: User, storage: FileStorage) -> CandidateProfile:
     """Delete the stored file and its raw text. The structured profile stays."""
     profile = users.get_profile(db, user.id)
     if profile is None or profile.resume_path is None:
@@ -123,7 +120,7 @@ def delete_resume(db: Session, user: User, settings: Settings) -> CandidateProfi
     profile.resume_text = None
     profile.resume_uploaded_at = None
     db.commit()
-    _delete_file(settings, path)
+    storage.delete(path)
     return profile
 
 
@@ -172,11 +169,3 @@ def _refresh_embeddings(profile: CandidateProfile, embeddings: EmbeddingService)
         )
         for position, (passage, vector) in enumerate(zip(passages, vectors, strict=True))
     ]
-
-
-def _delete_file(settings: Settings, relative_path: str) -> None:
-    path: Path = settings.upload_dir / relative_path
-    try:
-        path.unlink(missing_ok=True)
-    except OSError as exc:
-        logger.warning("Could not delete an old resume file: %s", type(exc).__name__)

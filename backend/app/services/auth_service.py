@@ -1,16 +1,15 @@
-import shutil
 import time
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError
 from app.core.rate_limit import login_limiter
 from app.core.security import hash_password, verify_password
 from app.models import User
 from app.repositories import users
 from app.schemas.auth import AccountUpdate, LoginRequest, PasswordChange, RegisterRequest
+from app.services.file_storage import FileStorage
 
 # Accounts without a password prove who they are by having signed in just now.
 RECENT_SIGN_IN_SECONDS = 15 * 60
@@ -63,7 +62,7 @@ def change_password(db: Session, user: User, data: PasswordChange) -> User:
 
 
 def delete_account(
-    db: Session, user: User, password: str, signed_in_at: float, settings: Settings
+    db: Session, user: User, password: str, signed_in_at: float, storage: FileStorage
 ) -> None:
     """Remove the account with its profile, imported jobs, results and resume files."""
     if user.has_password:
@@ -73,7 +72,7 @@ def delete_account(
     user_id = user.id
     db.delete(user)
     db.commit()
-    shutil.rmtree(settings.upload_dir / str(user_id), ignore_errors=True)
+    storage.delete_folder(str(user_id))
 
 
 def _require_password(user: User, password: str) -> None:
