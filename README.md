@@ -73,7 +73,7 @@ flowchart LR
 
 The database is the source of truth. The vector index is a cache of it: before each retrieval its content hashes are
 compared with the jobs in the database, and missing or changed jobs are embedded again. A deleted or damaged index
-rebuilds itself.
+rebuilds itself. With `INDEX_BACKEND=database`, both indexes are tables in PostgreSQL instead; see [Deployment](#17-deployment).
 
 The browser only talks to the Next.js origin, which forwards `/api/*` to the backend. The session is an HTTP-only
 cookie, so page scripts cannot read it.
@@ -548,7 +548,9 @@ All settings are environment variables, documented in [.env.example](.env.exampl
 | `JOB_LINK_CHECKS_ENABLED` | `true` | Check application links slowly |
 | `JOB_SYNC_TOKEN` | none | Lets an external scheduler start synchronisations |
 | `RANKING_WEIGHTS`, `RANKING_PRIORITIES` | see [Ranking](#10-ranking) | JSON overrides |
-| `EMBEDDING_PROVIDER` | `sentence-transformers` | `hashing` needs no model and little memory, but only matches words |
+| `EMBEDDING_PROVIDER` | `sentence-transformers` | `onnx` is the same model without PyTorch; `hashing` needs no model, but only matches words |
+| `INDEX_BACKEND` | `files` | `database` keeps the search indexes in PostgreSQL with pgvector |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RESUME_BUCKET` | none, none, `resumes` | Keep resumes in a private bucket instead of on the disk |
 | `MIN_RECOMMENDATION_SCORE` | 50 | Jobs with a lower score are not recommended |
 | `BACKEND_URL` | `http://localhost:8000` | Where the frontend forwards `/api`. **Read at build time.** |
 
@@ -584,7 +586,7 @@ npm run dev
 ```
 
 **Command line** (in `backend`): `python -m app.cli sync` (`--due`, `--provider greenhouse`), `companies`, `admin EMAIL`
-(`--revoke`), `outbox`, `ingest jobs.csv`, `reindex`. For continuous synchronisation, run `python -m app.worker`.
+(`--revoke`), `outbox`, `ingest jobs.csv`, `reindex`, and `work` for one round of the worker. For continuous synchronisation, run `python -m app.worker`.
 
 ## 16. Testing
 
@@ -599,7 +601,7 @@ npm run lint && npm run typecheck && npm run build
 npm run e2e               # needs the running application; first: npx playwright install chromium
 ```
 
-Set `TEST_DATABASE_URL` to an **empty, disposable** PostgreSQL database to run the integration tests there. They delete its
+Set `TEST_DATABASE_URL` to an **empty, disposable** PostgreSQL database with pgvector to run the integration tests there. They delete its
 contents. Test jobs exist only in test databases, or as private jobs of the temporary user of a browser test.
 
 The browser tests also follow the emailed links if they may read the development outbox:
@@ -610,24 +612,40 @@ No test contacts a job board. To check the real APIs, with small requests: `LIVE
 
 ## 17. Deployment
 
-These are instructions; no public instance is maintained.
+The application runs on free plans, without a domain of your own. All parts are needed:
 
-**Backend on Render.** Create a Blueprint from this repository. [render.yaml](render.yaml) defines the API, a PostgreSQL
-database, a cron job for the synchronisation and a disk for resumes and the index, on paid plans. Enter `CORS_ORIGINS` and
-`APP_BASE_URL` (both your frontend URL), `RESEND_API_KEY`, `EMAIL_FROM`, and optionally `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY` and the job board credentials.
+| Part | Host | Configuration |
+|---|---|---|
+| Website | Vercel | root directory `frontend`, variable `BACKEND_URL` |
+| API | Render, free web service | [render.yaml](render.yaml), [Dockerfile.hosted](backend/Dockerfile.hosted) |
+| Database and resume files | Supabase | PostgreSQL with pgvector, a private bucket |
+| Worker | GitHub Actions, twice an hour | [sync.yml](.github/workflows/sync.yml) |
 
-**Backend on Railway.** Create a service with the root directory `backend`; the Dockerfile is detected. Add a PostgreSQL
-database and a volume at `/data`. Set `DATABASE_URL`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `JWT_SECRET`,
-`CORS_ORIGINS`, `APP_BASE_URL`, `RESEND_API_KEY` and `EMAIL_FROM`. Add a second service from the same directory with the start command
-`python -m app.worker` and the same variables.
+A free server has 512 MB of memory and no disk. The hosted image therefore runs the embedding model with ONNX instead of
+PyTorch (same model, same vectors) and keeps the vector and keyword indexes in PostgreSQL (same formulas, exact search).
 
-**Secrets** such as `GEMINI_API_KEY` belong into the environment settings of the host of the **backend**: *Environment* of the service on Render,
-*Variables* on Railway. Never commit them, and never set them for the frontend or with the prefix `NEXT_PUBLIC_`, which would publish them.
+1. **Supabase.** Create a project and switch the *Data API* off, since only the backend uses the database. From *Connect*, copy the
+   **Session pooler** connection string and append `?sslmode=require`. From *Settings → API Keys*, copy a secret key.
+2. **Render.** *New → Blueprint*, choose the repository and enter the requested values. `APP_BASE_URL` and
+   `CORS_ORIGINS` are the address of the website. The API migrates the database and creates the private bucket when it starts.
+3. **Vercel.** Import the repository with the root directory `frontend` and set `BACKEND_URL` to the address of the API. It is read at build
+   time, so redeploy after changing it.
+4. **GitHub.** Under *Settings → Secrets and variables → Actions*, add the secret `DATABASE_URL` (as for Render) and the variable
+   `JOB_SYNC` = `on`. Start the workflow *Job sync* once by hand. The first run imports and indexes everything, which can take an hour.
+5. **Google** (optional). Add the address of the website as an authorised origin, and
+   `https://YOUR-SITE/api/auth/google/callback` as a redirect address, to the OAuth client.
 
-**Frontend on Vercel.** Import the repository with the root directory `frontend` and set `BACKEND_URL` to the public URL
-of the backend. Redeploy after changing it.
+Both hosts deploy `main` automatically, Render only after CI has passed. Run one instance of the API, because the rate limits live in its memory.
 
-Run one backend instance with one worker, because the vector index and the rate limits live in its memory.
+**Limits of the free plans** (December 2026). Render stops the API after 15 minutes without visitors, and waking it takes one to three minutes.
+Supabase offers 500 MB of database, 1 GB of files and 5 GB of traffic per month, has no backups, and pauses projects without
+activity. GitHub stops schedules in repositories without commits for 60 days. Vercel's free plan is for non-commercial use.
+Without a domain there is no email: password reset answers with an explanation, and everything else works.
+
+**With more memory** (about 2 GB) and a disk, use the default [Dockerfile](backend/Dockerfile), `python -m app.worker` as a second service, and a volume at `/data`.
+
+**Secrets** such as `GEMINI_API_KEY` belong into the environment settings of the backend's host. Never commit them, and never set them for the
+frontend or with the prefix `NEXT_PUBLIC_`, which would publish them.
 
 ## 18. Security and privacy
 
@@ -648,7 +666,7 @@ Run one backend instance with one worker, because the vector index and the rate 
 - Skills are recognised from a built-in list focused on technology and data jobs. Other skills can be entered by
   hand and match only by name. The default embedding model is made for English.
 - Ranking weights, priorities and similarity ranges are reasoned defaults. There is no labelled data set, so no accuracy figures are given.
-- The index is exact and in memory, for one process. This suits thousands of jobs, not millions.
+- The search is exact, without an approximate index. This suits thousands of jobs, not millions.
 - Himalayas asks for a free Himalayas account before you can apply there.
 - Adzuna, Jooble, Resend and sign-in with Google have not been tested with real credentials.
 - The provider terms were read in December 2026 and may change.

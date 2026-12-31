@@ -1,80 +1,37 @@
-# Render blueprint for the API and its database. The frontend is deployed to Vercel.
-databases:
-  - name: jobmatch-db
-    plan: basic-256mb
-
+# Render blueprint for the API on the free plan. See "Deployment" in the README for the other
+# parts: website on Vercel, database and resume files at Supabase, worker on GitHub Actions.
 services:
   - type: web
-    name: jobmatch-api
+    name: jobmatch-ai-api
     runtime: docker
+    plan: free
+    region: singapore # next to the database
     rootDir: backend
-    # The embedding model needs about 1 GB of memory. On a smaller plan, set
-    # EMBEDDING_PROVIDER=hashing and accept lexical instead of semantic matching.
-    plan: standard
+    dockerfilePath: ./Dockerfile.hosted
     healthCheckPath: /api/health
-    disk:
-      name: jobmatch-data
-      mountPath: /data
-      sizeGB: 1
+    autoDeployTrigger: checksPass # deploys main after CI has succeeded
     envVars:
       - key: ENVIRONMENT
         value: production
       - key: COOKIE_SECURE
         value: "true"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: jobmatch-db
-          property: connectionString
       - key: JWT_SECRET
         generateValue: true
+      # Supabase: "Session pooler" connection string, project address and secret key.
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      # Address of the website, for both.
+      - key: APP_BASE_URL
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      # Address of the frontend, a Resend key and a sender on a domain verified at Resend.
-      # Password reset and address confirmation need all three.
-      - key: APP_BASE_URL
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false
-      # Sign-in with Google, optional. The redirect address is derived from APP_BASE_URL.
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
-      # Also set here, because users can search these job boards directly.
-      - key: ADZUNA_APP_ID
-        sync: false
-      - key: ADZUNA_APP_KEY
-        sync: false
-      - key: JOOBLE_API_KEY
-        sync: false
-
-  # Fetches real jobs. Every run synchronises only the providers that are due.
-  - type: cron
-    name: jobmatch-sync
-    runtime: docker
-    rootDir: backend
-    plan: starter
-    schedule: "*/30 * * * *"
-    dockerCommand: python -m app.cli sync --due
-    envVars:
-      - key: ENVIRONMENT
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: jobmatch-db
-          property: connectionString
-      - key: JWT_SECRET
-        fromService:
-          name: jobmatch-api
-          type: web
-          envVarKey: JWT_SECRET
-      - key: ADZUNA_APP_ID
-        fromService: { name: jobmatch-api, type: web, envVarKey: ADZUNA_APP_ID }
-      - key: ADZUNA_APP_KEY
-        fromService: { name: jobmatch-api, type: web, envVarKey: ADZUNA_APP_KEY }
-      - key: JOOBLE_API_KEY
-        fromService: { name: jobmatch-api, type: web, envVarKey: JOOBLE_API_KEY }

@@ -1,0 +1,54 @@
+# The background worker of the hosted application: imports new vacancies, checks links and
+# updates the search index. Free hosts offer no process that runs all the time.
+#
+# Every provider keeps its own schedule (6 to 12 hours) in the database, so most runs only find
+# out that nothing is due. A lease per provider stops two runs from importing the same source.
+name: Job sync
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Set the repository variable JOB_SYNC to "on" once the secret DATABASE_URL exists.
+    if: vars.JOB_SYNC == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      ENVIRONMENT: production
+      # The worker signs no sessions; the setting only has to exist.
+      JWT_SECRET: not-used-by-the-worker-${{ github.run_id }}-${{ github.sha }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      INDEX_BACKEND: database
+      EMBEDDING_PROVIDER: onnx
+      EMBEDDING_ONNX_DIR: ${{ github.workspace }}/.models
+      EMBEDDING_THREADS: "4"
+      # Optional job boards that need a key. Empty values leave them switched off.
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-hosted.txt
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: embedding-model-${{ hashFiles('backend/app/rag/onnx_model.py') }}
+      - run: pip install --quiet -r requirements-hosted.txt
+      - run: python -m app.cli work
