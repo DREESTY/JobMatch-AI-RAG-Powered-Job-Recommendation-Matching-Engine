@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY requirements.txt requirements-hosted.txt ./
 # The CPU build of torch is several times smaller than the default CUDA build. The cache
 # mount keeps downloads between builds without adding them to the image, and a current
 # pip resumes interrupted downloads.

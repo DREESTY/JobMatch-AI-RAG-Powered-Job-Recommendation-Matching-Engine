@@ -14,7 +14,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.jobs.freshness import currently_open
 from app.jobs.providers.base import USER_AGENT
@@ -42,6 +42,14 @@ def check_links(db: Session, now: datetime, transport: httpx.BaseTransport | Non
             Job.owner_id.is_(None),
             Job.original_application_url.is_not(None),
             due,
+        )
+        .options(
+            load_only(
+                Job.original_application_url,
+                Job.link_checked_at,
+                Job.link_failures,
+                Job.link_status,
+            )
         )
         .order_by(Job.link_checked_at.is_not(None), Job.link_checked_at, Job.id.desc())
         .limit(200)

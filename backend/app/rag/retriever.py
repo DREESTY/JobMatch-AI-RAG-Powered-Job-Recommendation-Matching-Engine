@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.database.session import new_session
 from app.models import Job
 from app.rag.documents import job_keyword_text, job_passages
 from app.rag.embeddings import EmbeddingService, Vectors, get_embedding_service
@@ -41,7 +42,7 @@ class JobRetriever:
         self._keyword_hashes: dict[int, str] = {}
         self._sync_lock = threading.Lock()
 
-    def sync(self, db: Session, *, wait: bool = True) -> int:
+    def sync(self, db: Session, *, wait: bool = True, job_id: int | None = None) -> int:
         """Index new or changed jobs and drop deleted ones. Returns the job count.
 
         The database is the source of truth. Comparing content hashes is cheap, so this
@@ -50,7 +51,8 @@ class JobRetriever:
 
         With ``wait=False``, a request does not queue behind another thread that is
         embedding a large import, and does not start with one itself. It works with the
-        jobs indexed so far, while the background thread adds the others.
+        jobs indexed so far, while the background thread adds the others. ``job_id`` names a
+        job that the caller needs; here all jobs are indexed anyway.
         """
         if not self._sync_lock.acquire(blocking=wait):
             return len(self.vectors.job_hashes)
@@ -83,6 +85,25 @@ class JobRetriever:
         finally:
             self._sync_lock.release()
 
+    def sync_in_background(self, db: Session) -> None:
+        self.sync(db)
+
+    def sync_all(self, db: Session) -> int:
+        return self.sync(db)
+
+    def reset(self) -> None:
+        """Forget everything, so that the next synchronisation starts from scratch."""
+        for name in ("jobs.faiss", "jobs.json"):
+            (self._settings.index_dir / name).unlink(missing_ok=True)
+        self.vectors = JobVectorStore(self._settings.index_dir, self.embeddings.name)
+
+    def size(self) -> tuple[int, int]:
+        """Indexed jobs and passages."""
+        return len(self.vectors.job_hashes), self.vectors.passage_count
+
+    def job_vectors(self, job_ids: Collection[int]) -> dict[int, Vectors]:
+        return {job_id: self.vectors.job_vectors(job_id)[1] for job_id in job_ids}
+
     def indexed(self, jobs: dict[int, str]) -> dict[int, str]:
         """Those of the given jobs whose current content is searchable."""
         known = self.vectors.job_hashes
@@ -111,8 +132,8 @@ class JobRetriever:
     ) -> RetrievalResult:
         settings = self._settings
         limit = limit or settings.retrieval_candidates
-        semantic = self.vectors.search_jobs(query_vectors, allowed_job_ids, limit)
-        keyword = self._keywords.search(keyword_query, allowed_job_ids, limit)
+        semantic = self._semantic(query_vectors, allowed_job_ids, limit)
+        keyword = self._keyword(keyword_query, allowed_job_ids, limit)
         weights = (settings.semantic_weight, settings.keyword_weight)
         if settings.hybrid_strategy == "weighted":
             fused = weighted_fusion(semantic, keyword, *weights)
@@ -120,7 +141,18 @@ class JobRetriever:
             fused = reciprocal_rank_fusion(semantic, keyword, *weights, k=settings.rrf_k)
         return RetrievalResult(semantic, keyword, fused[:limit])
 
+    def _semantic(self, queries: Vectors, allowed: Collection[int], limit: int) -> Ranking:
+        return self.vectors.search_jobs(queries, allowed, limit)
+
+    def _keyword(self, query: str, allowed: Collection[int], limit: int) -> Ranking:
+        return self._keywords.search(query, allowed, limit)
+
 
 @lru_cache
 def get_retriever() -> JobRetriever:
-    return JobRetriever(get_settings(), get_embedding_service())
+    settings = get_settings()
+    if settings.index_backend == "database":
+        from app.rag.database_index import DatabaseRetriever
+
+        return DatabaseRetriever(settings, get_embedding_service(), new_session)
+    return JobRetriever(settings, get_embedding_service())

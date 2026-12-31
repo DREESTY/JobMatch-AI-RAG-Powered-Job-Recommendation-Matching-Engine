@@ -4,9 +4,8 @@ import logging
 import time
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Literal, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar
 
-from langchain_core.prompt_values import PromptValue
 from pydantic import BaseModel, ValidationError
 from tenacity import (
     Retrying,
@@ -17,6 +16,9 @@ from tenacity import (
 )
 
 from app.core.config import Settings, get_settings
+
+if TYPE_CHECKING:  # loading LangChain takes a while on a slow server
+    from langchain_core.prompt_values import PromptValue
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +32,7 @@ class LLMError(Exception):
 class LLMClient(Protocol):
     model_name: str
 
-    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
+    def generate(self, prompt: "PromptValue", schema: type[T]) -> tuple[T, str]:
         """The answer and the name of the model that gave it."""
         ...
 
@@ -41,7 +43,7 @@ class LangChainClient:
         self._chat_model = chat_model
         self._max_retries = max_retries
 
-    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
+    def generate(self, prompt: "PromptValue", schema: type[T]) -> tuple[T, str]:
         structured = self._chat_model.with_structured_output(schema)
         retrying = Retrying(
             stop=stop_after_attempt(self._max_retries + 1),
@@ -59,7 +61,7 @@ class LangChainClient:
             raise LLMError(type(cause).__name__) from exc
 
     @staticmethod
-    def _attempt(structured: Any, prompt: PromptValue, schema: type[T]) -> T:
+    def _attempt(structured: Any, prompt: "PromptValue", schema: type[T]) -> T:
         try:
             result = structured.invoke(prompt)
         except Exception as exc:
@@ -86,7 +88,7 @@ class ClientWithBackup:
         self._backup = backup
         self._paused_until = float("-inf")
 
-    def generate(self, prompt: PromptValue, schema: type[T]) -> tuple[T, str]:
+    def generate(self, prompt: "PromptValue", schema: type[T]) -> tuple[T, str]:
         if time.monotonic() >= self._paused_until:
             try:
                 return self._first.generate(prompt, schema)

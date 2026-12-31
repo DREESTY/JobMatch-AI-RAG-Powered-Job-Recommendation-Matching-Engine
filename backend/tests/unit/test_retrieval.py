@@ -196,3 +196,16 @@ class TestFusion:
     def test_empty_lists(self, fuse):
         assert fuse([], [], 0.5, 0.5) == []
         assert [i for i, _ in fuse([], [(5, 3.0)], 0.5, 0.5)] == [5]
+
+
+@pytest.mark.model
+def test_the_onnx_model_gives_the_same_vectors(tmp_path):
+    from app.rag.onnx_model import OnnxEmbeddings
+
+    texts = ["Build churn models in Python", "Hydraulics", "word " * 400]
+    common = {"_env_file": None, "environment": "test", "jwt_secret": "x" * 40}
+    torch_service = build_embedding_service(Settings(**common))
+    onnx_service = embeddings_module.EmbeddingService(
+        OnnxEmbeddings(tmp_path), "onnx", (0.25, 0.75)
+    )
+    assert np.allclose(torch_service.embed(texts), onnx_service.embed(texts), atol=1e-4)

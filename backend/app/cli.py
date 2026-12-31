@@ -4,6 +4,8 @@ python -m app.cli ingest jobs.csv          import a CSV file for all users
 python -m app.cli sync                     synchronise all job providers now
 python -m app.cli sync --due               only those that are due (for a cron job)
 python -m app.cli sync --provider jobicy   only one provider
+python -m app.cli work                     one round for a scheduler without a worker process:
+                                           due providers, application links, search index
 python -m app.cli companies list           show the company directory
 python -m app.cli companies verify         check the boards of all employers
 python -m app.cli companies add --company NAME --ats greenhouse --identifier ID
@@ -23,13 +25,18 @@ from app.database.migrations import upgrade_database
 from app.database.session import new_session
 from app.jobs import directory
 from app.jobs.csv_import import parse_csv
+from app.jobs.link_check import check_links
 from app.jobs.maintenance import refresh_derived_fields
 from app.jobs.providers import PROVIDER_CLASSES
 from app.jobs.providers.ats import ATS_PROVIDER_CLASSES
 from app.jobs.scheduler import run_due, run_selected
+from app.models import utcnow
 from app.rag.retriever import get_retriever
 from app.repositories import catalogue, users
 from app.services import catalogue_service, email_service, job_service
+
+# Each checks a few links of different hosts.
+_LINK_ROUNDS = 10
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -40,6 +47,7 @@ def main(arguments: list[str] | None = None) -> int:
     sync = commands.add_parser("sync", help="import current jobs from the providers")
     sync.add_argument("--due", action="store_true", help="skip providers that are not due")
     sync.add_argument("--provider", choices=[cls.info.key for cls in PROVIDER_CLASSES])
+    commands.add_parser("work", help="synchronise what is due, check links, update the index")
     admin = commands.add_parser("admin", help="grant or withdraw administrator rights")
     admin.add_argument("email")
     admin.add_argument("--revoke", action="store_true")
@@ -68,14 +76,15 @@ def main(arguments: list[str] | None = None) -> int:
     if options.command == "admin":
         return _set_admin(options.email, not options.revoke)
     if options.command == "reindex":
-        for name in ("jobs.faiss", "jobs.json"):
-            (settings.index_dir / name).unlink(missing_ok=True)
+        get_retriever().reset()
+    if options.command == "work":
+        return _work(settings)
 
     retriever = get_retriever()
     try:
         with new_session() as db:
             if options.command == "reindex":
-                print(f"Indexed {retriever.sync(db)} jobs")
+                print(f"Indexed {retriever.sync_all(db)} jobs")
             else:
                 parsed = parse_csv(options.file.read_bytes())
                 result, _ = job_service.ingest(
@@ -157,6 +166,17 @@ def _synchronise(settings: Settings, only_due: bool, provider: str | None) -> in
         print("Nothing to synchronise: no provider is due, enabled and configured")
     # A cron job should report a problem only if no provider worked.
     return 1 if runs and all(run.status == "failed" for run in runs) else 0
+
+
+def _work(settings: Settings) -> int:
+    """What the worker does all the time, once. Safe to run while another round is running."""
+    result = _synchronise(settings, True, None) if settings.job_sync_enabled else 0
+    with new_session() as db:
+        if settings.job_link_checks_enabled:
+            broken = sum(check_links(db, utcnow()) for _ in range(_LINK_ROUNDS))
+            print(f"Application links checked, {broken} newly broken")
+        print(f"Search index: {get_retriever().sync_all(db)} jobs")
+    return result
 
 
 def _set_admin(email: str, is_admin: bool) -> int:

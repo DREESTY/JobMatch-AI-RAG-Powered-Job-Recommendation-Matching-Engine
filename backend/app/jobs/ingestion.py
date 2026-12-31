@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import httpx
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import Settings
 from app.jobs import directory, freshness
@@ -215,7 +215,7 @@ def _confirm(db: Session, provider: JobProvider, external_ids: list[str], run: S
                 JobSource.provider == provider.info.key,
                 JobSource.external_id.in_(external_ids[start : start + 200]),
             )
-            .options(selectinload(JobSource.job))
+            .options(selectinload(JobSource.job).defer(Job.description))
         )
         for source in sources:
             source.last_seen_at = source.last_verified_at = source.last_checked_at = now
@@ -290,10 +290,13 @@ def _store(db: Session, provider: JobProvider, listing: ProviderJob, run: SyncRu
     run.fetched += 1
     digest = payload_hash(listing)
     source = db.scalar(
-        select(JobSource).where(
+        select(JobSource)
+        .where(
             JobSource.provider == provider.info.key,
             JobSource.external_id == listing.external_id,
         )
+        # Most listings are known and unchanged, so the long text would be read for nothing.
+        .options(joinedload(JobSource.job).defer(Job.description))
     )
     if source is None:
         _add(db, provider, listing, digest, run, now)

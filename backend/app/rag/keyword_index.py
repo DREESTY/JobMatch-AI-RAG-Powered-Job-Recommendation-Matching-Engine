@@ -6,6 +6,9 @@ from collections.abc import Collection, Mapping
 
 from app.utils.text import tokenize
 
+K1 = 1.5
+B = 0.75
+
 
 class BM25Index:
     """Okapi BM25 over an inverted index.
@@ -15,7 +18,7 @@ class BM25Index:
     common skills in small catalogues.
     """
 
-    def __init__(self, documents: Mapping[int, str], k1: float = 1.5, b: float = 0.75):
+    def __init__(self, documents: Mapping[int, str], k1: float = K1, b: float = B):
         self._k1 = k1
         self._b = b
         self._lengths: dict[int, int] = {}

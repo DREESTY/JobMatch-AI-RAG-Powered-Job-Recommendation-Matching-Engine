@@ -1,0 +1,32 @@
+# A small image for free hosting (512 MB of memory): the same model without PyTorch, and the
+# search indexes in PostgreSQL. The default image is `Dockerfile`.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    STORAGE_DIR=/data \
+    EMBEDDING_PROVIDER=onnx \
+    EMBEDDING_ONNX_DIR=/opt/models \
+    INDEX_BACKEND=database \
+    MALLOC_ARENA_MAX=2
+
+WORKDIR /app
+
+COPY requirements-hosted.txt .
+RUN pip install --no-cache-dir -r requirements-hosted.txt
+
+COPY app/__init__.py app/__init__.py
+COPY app/rag/__init__.py app/rag/onnx_model.py app/rag/
+RUN python -c "from pathlib import Path; from app.rag.onnx_model import download; download(Path('/opt/models'))"
+
+COPY alembic ./alembic
+COPY data ./data
+COPY app ./app
+# Compiled in advance, because the processor of a free server is slow.
+RUN python -m compileall -q app alembic \
+    && useradd --create-home --uid 10001 app \
+    && mkdir -p /data \
+    && chown app:app /data
+USER app
+
+EXPOSE 8000
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

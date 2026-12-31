@@ -28,7 +28,7 @@ def index_updates(
         while not stop.is_set():
             try:
                 with session_factory() as db:
-                    retriever.sync(db)
+                    retriever.sync_in_background(db)
             except Exception as exc:
                 logger.error("Index update failed (%s)", type(exc).__name__)
             stop.wait(INTERVAL_SECONDS)
