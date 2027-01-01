@@ -164,7 +164,7 @@ test("visitors see jobs or why there are none", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "Find jobs", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   if (!open) {
-    await expect(page.getByText(/No jobs have been synchronised yet/)).toBeVisible();
+    await expect(page.getByText(/The job catalogue is still empty/)).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
     return;
   }

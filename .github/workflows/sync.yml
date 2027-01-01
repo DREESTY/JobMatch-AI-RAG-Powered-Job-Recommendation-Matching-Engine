@@ -5,14 +5,11 @@
 # out that nothing is due. A lease per provider stops two runs from importing the same source.
 name: Job sync
 
+# Not on push: Render deploys a commit only after all its checks have passed.
 on:
   schedule:
     - cron: "13,43 * * * *"
   workflow_dispatch:
-  # Try out a changed worker at once.
-  push:
-    branches: [main]
-    paths: [.github/workflows/sync.yml]
 
 permissions:
   contents: read
