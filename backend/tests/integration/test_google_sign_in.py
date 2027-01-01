@@ -99,7 +99,7 @@ def connect(client, password=PASSWORD):
 
 class TestWithoutCredentials:
     def test_is_not_offered_and_email_login_works(self, client, anonymous, settings):
-        options = {"google": False, "google_setup_hint": True}
+        options = {"google": False, "google_setup_hint": True, "email": True}
         assert anonymous.get("/api/auth/options").json() == options
         response = anonymous.get("/api/auth/google/start", follow_redirects=False)
         assert response.headers["location"].endswith("/login?google=google_not_configured")
@@ -107,7 +107,8 @@ class TestWithoutCredentials:
         data = {"email": EMAIL, "password": PASSWORD}
         assert anonymous.post("/api/auth/login", json=data).status_code == 200
         settings.environment = "production"
-        assert anonymous.get("/api/auth/options").json()["google_setup_hint"] is False
+        options = {"google": False, "google_setup_hint": False, "email": False}
+        assert anonymous.get("/api/auth/options").json() == options
 
 
 class TestNewAccount:

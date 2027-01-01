@@ -7,18 +7,19 @@ import { mockApi, renderWithQuery } from "@/test/utils";
 import { ForgotPassword, ResetPassword, VerifyEmail } from "./account-recovery";
 
 const TOKEN = "t".repeat(43);
+const options = (email: boolean) => ({ "GET /api/auth/options": () => ({ body: { google: true, google_setup_hint: false, email } }) });
 const invalid = () => ({ status: 400, body: { detail: "This link is invalid or has expired.", code: "invalid_token" } });
 
 beforeEach(() => window.history.replaceState(null, "", `/#token=${TOKEN}`));
 
 it("asks for a reset link and does not say whether the account exists", async () => {
   const detail = "If an account exists for this address, a link is on its way.";
-  const calls = mockApi({ "POST /api/auth/forgot-password": () => ({ status: 202, body: { detail, local_outbox: true } }) });
+  const calls = mockApi({ ...options(true), "POST /api/auth/forgot-password": () => ({ status: 202, body: { detail, local_outbox: true } }) });
   renderWithQuery(<ForgotPassword />);
   await userEvent.type(screen.getByLabelText("Email"), "nope");
   await userEvent.click(screen.getByRole("button", { name: "Send link" }));
   expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("Enter a valid email address.");
-  expect(calls).toHaveLength(0);
+  expect(calls.filter((call) => call.url.endsWith("forgot-password"))).toHaveLength(0);
   await userEvent.type(screen.getByLabelText("Email"), "@example.com");
   await userEvent.click(screen.getByRole("button", { name: "Send link" }));
   expect(await screen.findByRole("status")).toHaveTextContent(detail);
@@ -26,11 +27,11 @@ it("asks for a reset link and does not say whether the account exists", async ()
 });
 
 it("explains when the server cannot send email", async () => {
-  mockApi({ "POST /api/auth/forgot-password": () => ({ status: 503, body: { detail: "Email is not set up on this server.", code: "email_not_configured" } }) });
+  mockApi(options(false));
   renderWithQuery(<ForgotPassword />);
-  await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
-  await userEvent.click(screen.getByRole("button", { name: "Send link" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Email is not set up");
+  expect(await screen.findByRole("heading", { name: "Password reset is not available yet" })).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("log in with Google instead");
+  expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
 });
 
 it("changes the password and removes the used token from the address", async () => {

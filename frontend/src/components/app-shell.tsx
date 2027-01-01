@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { api, errorMessage } from "@/lib/api";
-import { useMe } from "@/lib/queries";
+import { useMe, useSignInOptions } from "@/lib/queries";
 import type { MessageResponse } from "@/lib/types";
 import { useScrollArea } from "@/lib/use-scroll-area";
 import { cn } from "@/lib/utils";
@@ -148,12 +148,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 /** Everything works without a confirmed address, except recovering the account by email. */
 function VerifyEmailNotice({ email }: { email: string }) {
   const [hidden, setHidden] = useState(false);
+  const options = useSignInOptions();
   const resend = useMutation({
     mutationFn: () => api<MessageResponse>("/auth/resend-verification", { method: "POST" }),
     onSuccess: (result) => toast.success(result.local_outbox ? "This development server stored the email in its outbox." : result.detail),
     onError: (error) => toast.error(errorMessage(error)),
   });
-  if (hidden) return null;
+  // Without email no link was sent, so there is nothing that could be confirmed.
+  if (hidden || !options.data?.email) return null;
   return (
     <div role="note" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card px-5 py-3 text-sm">
       <p className="min-w-0 flex-1 basis-64">

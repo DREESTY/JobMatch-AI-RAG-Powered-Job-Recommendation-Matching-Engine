@@ -1,12 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 
 import { api, errorMessage } from "@/lib/api";
-import type { SignInOptions, User } from "@/lib/types";
+import { useSignInOptions } from "@/lib/queries";
+import type { User } from "@/lib/types";
 
 import { AuthLayout, FormError } from "./auth-layout";
 import { Button } from "./ui/button";
@@ -50,7 +51,7 @@ export function GoogleLink({ next, children = "Continue with Google" }: { next?:
 
 /** Above the email form. Absent if the operator of a public server has not set it up. */
 export function GoogleOption({ next }: { next: string | null }) {
-  const options = useQuery({ queryKey: ["sign-in-options"], queryFn: () => api<SignInOptions>("/auth/options"), staleTime: Infinity });
+  const options = useSignInOptions();
   if (!options.data?.google && !options.data?.google_setup_hint) return null;
   return (
     <div className="mt-8">

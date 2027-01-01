@@ -24,11 +24,12 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY
         sync: false
-      # Address of the website, for both.
+      # Address of the website, for both. Google sign-in returns to
+      # APP_BASE_URL/api/auth/google/callback. In a copy of this repository, put your own here.
       - key: APP_BASE_URL
-        sync: false
+        value: https://job-match-ai-phi.vercel.app
       - key: CORS_ORIGINS
-        sync: false
+        value: https://job-match-ai-phi.vercel.app
       - key: GEMINI_API_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID

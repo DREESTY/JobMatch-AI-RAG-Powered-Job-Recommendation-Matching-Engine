@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { passwordProblem } from "@/lib/format";
+import { useSignInOptions } from "@/lib/queries";
 import type { MessageResponse } from "@/lib/types";
 
 import { AuthLayout, FormError, PASSWORD_HINT } from "./auth-layout";
@@ -36,6 +37,7 @@ export function LocalOutboxNote() {
 
 export function ForgotPassword() {
   const [invalid, setInvalid] = useState("");
+  const options = useSignInOptions();
   const request = useMutation({ mutationFn: (email: string) => api<MessageResponse>("/auth/forgot-password", { method: "POST", json: { email } }) });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,6 +46,18 @@ export function ForgotPassword() {
     setInvalid(problem);
     if (!problem) request.mutate(email);
   };
+  if (options.data?.email === false) {
+    return (
+      <AuthLayout title="Password reset is not available yet">
+        <p role="status" className="mt-3 leading-relaxed text-muted-foreground">
+          This site cannot send email at the moment, so it cannot send you a reset link.{options.data.google && " If your account is connected to Google, you can log in with Google instead."}
+        </p>
+        <Button asChild className="mt-8">
+          <Link href="/login">Back to login</Link>
+        </Button>
+      </AuthLayout>
+    );
+  }
   if (request.data) {
     return (
       <AuthLayout title="Check your email">

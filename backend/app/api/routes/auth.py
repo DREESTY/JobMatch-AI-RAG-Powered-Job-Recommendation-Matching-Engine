@@ -89,10 +89,11 @@ def _client(request: Request) -> str:
 
 @router.get("/options")
 def sign_in_options(settings: SettingsDep) -> SignInOptions:
-    """Which ways to sign in the login page offers."""
+    """Which ways to sign in and to recover an account this server offers."""
     return SignInOptions(
         google=settings.google_configured,
         google_setup_hint=not settings.google_configured and settings.environment != "production",
+        email=email_service.available(settings),
     )
 
 

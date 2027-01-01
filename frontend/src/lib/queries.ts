@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api, ApiError, errorMessage } from "./api";
-import type { CatalogueStatistics, GenerateResult, JobFacets, Profile, SyncStatus, User, UserSettings } from "./types";
+import type { CatalogueStatistics, GenerateResult, JobFacets, Profile, SignInOptions, SyncStatus, User, UserSettings } from "./types";
 
 /** Null for visitors. That is a valid answer: as an error, every new component would ask again. */
 async function currentUser(): Promise<User | null> {
@@ -31,6 +31,11 @@ export const useSyncStatus = () =>
   useQuery({ queryKey: ["sync-status"], queryFn: () => api<SyncStatus>("/jobs/sync/status") });
 
 /** Everything that is derived from the profile, the weights or the job catalogue. */
+/** What the server offers for signing in and recovering an account. Does not change while it runs. */
+export function useSignInOptions() {
+  return useQuery({ queryKey: ["sign-in-options"], queryFn: () => api<SignInOptions>("/auth/options"), staleTime: Infinity });
+}
+
 export function useInvalidateMatches() {
   const client = useQueryClient();
   return () =>

@@ -219,9 +219,12 @@ function LiveSearch({ query }: { query: string }) {
     onError: (error) => toast.error(errorMessage(error)),
   });
   return (
-    <Button variant="outline" size="sm" loading={search.isPending} onClick={() => search.mutate()} title="Sends only your search words to the job boards">
-      {!search.isPending && <RadioTower aria-hidden />} {search.isPending ? "Searching job boards…" : "Search job boards now"}
-    </Button>
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+      {search.isPending && <span role="status" className="text-[13px] text-muted-foreground">This can take up to a minute.</span>}
+      <Button variant="outline" size="sm" loading={search.isPending} onClick={() => search.mutate()} title="Sends only your search words to the job boards">
+        {!search.isPending && <RadioTower aria-hidden />} {search.isPending ? "Searching job boards…" : "Search job boards now"}
+      </Button>
+    </div>
   );
 }
 

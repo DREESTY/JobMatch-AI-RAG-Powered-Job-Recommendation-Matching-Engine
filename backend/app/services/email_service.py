@@ -40,9 +40,14 @@ class Message:
     text: str
 
 
+def available(settings: Settings) -> bool:
+    """Whether messages go anywhere. A development server has its outbox."""
+    return settings.email_configured or settings.environment != "production"
+
+
 def require_delivery(settings: Settings) -> None:
     """Fail early, and for every address alike, if this server cannot send email."""
-    if settings.environment == "production" and not settings.email_configured:
+    if not available(settings):
         logger.error("RESEND_API_KEY and EMAIL_FROM must be set to send account emails")
         raise EmailNotConfiguredError(
             "This server cannot send email at the moment. Please contact the operator."

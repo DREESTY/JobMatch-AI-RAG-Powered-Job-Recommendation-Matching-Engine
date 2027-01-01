@@ -619,19 +619,19 @@ The application runs on free plans, without a domain of your own. All parts are 
 | Website | Vercel | root directory `frontend`, variable `BACKEND_URL` |
 | API | Render, free web service | [render.yaml](render.yaml), [Dockerfile.hosted](backend/Dockerfile.hosted) |
 | Database and resume files | Supabase | PostgreSQL with pgvector, a private bucket |
-| Worker | GitHub Actions, twice an hour | [sync.yml](.github/workflows/sync.yml) |
+| Worker | GitHub Actions, planned twice an hour | [sync.yml](.github/workflows/sync.yml) |
 
 A free server has 512 MB of memory and no disk. The hosted image therefore runs the embedding model with ONNX instead of
 PyTorch (same model, same vectors) and keeps the vector and keyword indexes in PostgreSQL (same formulas, exact search).
 
 1. **Supabase.** Create a project and switch the *Data API* off, since only the backend uses the database. From *Connect*, copy the
    **Session pooler** connection string and append `?sslmode=require`. From *Settings → API Keys*, copy a secret key.
-2. **Render.** *New → Blueprint*, choose the repository and enter the requested values. `APP_BASE_URL` and
-   `CORS_ORIGINS` are the address of the website. The API migrates the database and creates the private bucket when it starts.
+2. **Render.** *New → Blueprint*, choose the repository and enter the requested values. The address of
+   the website is in `render.yaml` (`APP_BASE_URL` and `CORS_ORIGINS`), so put your own there. The API migrates the database and creates the private bucket when it starts.
 3. **Vercel.** Import the repository with the root directory `frontend` and set `BACKEND_URL` to the address of the API. It is read at build
    time, so redeploy after changing it.
-4. **GitHub.** Under *Settings → Secrets and variables → Actions*, add the secret `DATABASE_URL` (as for Render) and the variable
-   `JOB_SYNC` = `on`. Start the workflow *Job sync* once by hand. The first run imports and indexes everything, which can take an hour.
+4. **GitHub.** Under *Settings → Secrets and variables → Actions*, add the secret `DATABASE_URL` (as for Render).
+   Without it, the worker fails with an explanation. Start the workflow *Job sync* once by hand. The first run imports and indexes everything, which can take an hour.
 5. **Google** (optional). Add the address of the website as an authorised origin, and
    `https://YOUR-SITE/api/auth/google/callback` as a redirect address, to the OAuth client.
 
@@ -639,7 +639,8 @@ Both hosts deploy `main` automatically, Render only after CI has passed. Run one
 
 **Limits of the free plans** (December 2026). Render stops the API after 15 minutes without visitors, and waking it takes one to three minutes.
 Supabase offers 500 MB of database, 1 GB of files and 5 GB of traffic per month, has no backups, and pauses projects without
-activity. GitHub stops schedules in repositories without commits for 60 days. Vercel's free plan is for non-commercial use.
+activity. GitHub starts scheduled workflows when it has capacity, in practice every five to seven hours,
+and stops schedules in repositories without commits for 60 days. Vercel's free plan is for non-commercial use.
 Without a domain there is no email: password reset answers with an explanation, and everything else works.
 
 **With more memory** (about 2 GB) and a disk, use the default [Dockerfile](backend/Dockerfile), `python -m app.worker` as a second service, and a volume at `/data`.

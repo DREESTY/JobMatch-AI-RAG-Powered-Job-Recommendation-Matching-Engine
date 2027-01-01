@@ -461,6 +461,8 @@ export interface SignInOptions {
   google: boolean;
   /** Not set up, on a development server. */
   google_setup_hint: boolean;
+  /** Whether the server can send account emails, such as reset links. */
+  email: boolean;
 }
 
 export interface MessageResponse {

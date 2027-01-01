@@ -25,6 +25,7 @@ const guest = () => ({ status: 401, body: { detail: "Log in", code: "unauthorize
 const user = { id: 1, name: "A", email: "a@example.com", is_admin: false, email_verified: true, has_password: true, google_connected: false, created_at: "2026-01-01T00:00:00Z" };
 const base = {
   "GET /api/auth/me": () => ({ body: user }),
+  "GET /api/auth/options": () => ({ body: { google: true, google_setup_hint: false, email: true } }),
   "GET /api/jobs/facets": () => ({ body: facets }),
   "GET /api/jobs/statistics": () => ({ body: statistics }),
   "GET /api/jobs/sync/status": () => ({ body: { running: false, last_success_at: null, active_jobs: 1, sources: [] } }),
@@ -86,7 +87,7 @@ describe("Find jobs", () => {
       "GET /api/jobs": () => found([]),
     });
     renderWithQuery(<JobsPage />);
-    expect(await screen.findByText(/No jobs have been synchronised yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/The job catalogue is still empty/)).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
@@ -160,6 +161,23 @@ describe("Unconfirmed email address", () => {
     await userEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(screen.queryByText(/Please confirm/)).not.toBeInTheDocument();
   });
+});
+
+it("does not ask to confirm the address if the server cannot send email", async () => {
+  const calls = mockApi({
+    ...base,
+    "GET /api/auth/me": () => ({ body: { ...user, email_verified: false } }),
+    "GET /api/auth/options": () => ({ body: { google: true, google_setup_hint: false, email: false } }),
+    "GET /api/jobs": () => found([realJob]),
+  });
+  renderWithQuery(
+    <AppShell>
+      <JobsPage />
+    </AppShell>,
+  );
+  expect(await screen.findByRole("article")).toBeInTheDocument();
+  await waitFor(() => expect(calls.some((call) => call.url === "/api/auth/options")).toBe(true));
+  expect(screen.queryByText(/Please confirm/)).not.toBeInTheDocument();
 });
 
 describe("Job page", () => {

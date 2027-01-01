@@ -90,6 +90,7 @@ class SignInOptions(BaseModel):
     google_setup_hint: bool = Field(
         description="It is not, and this is a development server, whose operator can be told"
     )
+    email: bool = Field(description="Whether account emails, such as reset links, can be sent")
 
 
 class GoogleLinkRequest(BaseModel):

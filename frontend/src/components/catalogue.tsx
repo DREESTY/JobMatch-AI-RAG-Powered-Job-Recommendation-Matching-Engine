@@ -28,7 +28,7 @@ export function NoJobsYet() {
         )
       }
     >
-      No jobs have been synchronised yet. The first synchronisation starts with the server and takes a few minutes.
+      The job catalogue is still empty. Jobs appear here after the next synchronisation with the job boards, which runs in the background.
     </EmptyState>
   );
 }

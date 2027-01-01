@@ -7,7 +7,7 @@ import { mockApi, renderWithQuery } from "@/test/utils";
 import { AuthForm, safeNextPath } from "./auth-form";
 
 const replace = vi.fn();
-const options = (google: boolean, google_setup_hint = false) => ({ "GET /api/auth/options": () => ({ body: { google, google_setup_hint } }) });
+const options = (google: boolean, google_setup_hint = false) => ({ "GET /api/auth/options": () => ({ body: { google, google_setup_hint, email: true } }) });
 let search = "";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
