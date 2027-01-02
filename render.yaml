@@ -5,7 +5,7 @@ services:
     name: jobmatch-ai-api
     runtime: docker
     plan: free
-    region: frankfurt # closest to the database in London
+    region: singapore # closest to the database in London
     rootDir: backend
     dockerfilePath: ./Dockerfile.hosted
     healthCheckPath: /api/health
